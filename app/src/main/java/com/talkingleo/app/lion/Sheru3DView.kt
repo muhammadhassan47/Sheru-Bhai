@@ -312,6 +312,12 @@ fun Sheru3DView(
                     // Translucent view + transparent swapchain: the
                     // mansion behind the lion stays visible.
                     view.blendMode = View.BlendMode.TRANSLUCENT
+                    // Sharper edges: 4x MSAA + FXAA. The model has no
+                    // texture map (colour comes only from vertices), so
+                    // this cleans up the silhouette but cannot add
+                    // detail the file does not have.
+                    view.setSampleCount(4)
+                    view.setAntiAliasing(View.AntiAliasing.FXAA)
                     view.viewport = Viewport(0, 0, 1, 1)
                     val em = EntityManager.get()
                     val camEntity = em.create()
