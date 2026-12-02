@@ -125,6 +125,11 @@ The first 3D version had three problems, all fixed here:
 - **Bottom navigation:** a white floating nav bar at the bottom with
   Home, Calendar, Book and Chat, like the reference. Home is this
   screen; the other three tabs say "coming soon" for now.
+- **Action bar removed for now:** the Food / Money / Roar / Dance /
+  Joke / Sleep bar is gone from the screen. Its code (feed, moneyRain,
+  roar, dance, tellJoke, toggleSleep) is still in TalkingScreen.kt so
+  it can come back later. The bottom now shows just the mic button and
+  the navigation bar, and the bottom scrim is slimmer to match.
 - **Credit:** the on-screen "3D model: Ali Haider Kzm · CC-BY" line is
   removed. The credit stays here in the README — the model's CC-BY
   licence still needs the author credited wherever the app is

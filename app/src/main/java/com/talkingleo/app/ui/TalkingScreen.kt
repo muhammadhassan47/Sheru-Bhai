@@ -37,23 +37,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AttachMoney
-import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.ChatBubble
-import androidx.compose.material.icons.filled.EmojiEmotions
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -461,15 +454,6 @@ fun TalkingScreen() {
         }
     }
 
-    val actions = listOf(
-        HomeAction("Food", Icons.Filled.Restaurant, ::feed),
-        HomeAction("Money", Icons.Filled.AttachMoney, ::moneyRain),
-        HomeAction("Roar", Icons.Filled.Campaign, ::roar),
-        HomeAction("Dance", Icons.Filled.MusicNote, ::dance),
-        HomeAction("Joke", Icons.Filled.EmojiEmotions, ::tellJoke),
-        HomeAction(if (sleeping) "Wake" else "Sleep", Icons.Filled.Bedtime, ::toggleSleep)
-    )
-
     // Bottom navigation: Home is this screen; the other tabs are coming
     // soon and just say so for now.
     val navItems = listOf(
@@ -699,7 +683,7 @@ fun TalkingScreen() {
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .height(340.dp)
+                .height(260.dp)
                 .background(
                     Brush.verticalGradient(
                         listOf(Color.Transparent, Color.Black.copy(alpha = 0.6f))
@@ -707,8 +691,7 @@ fun TalkingScreen() {
                 )
         )
 
-        // Controls floating on the mansion: action bar, mic, type-to-say,
-        // and one-tap lines.
+        // Controls floating on the mansion: mic and bottom navigation.
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -716,42 +699,6 @@ fun TalkingScreen() {
                 .padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Action bar: Food, Money, Roar, Dance, Joke, Sleep.
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(28.dp))
-                    .padding(horizontal = 6.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                actions.forEach { action ->
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        IconButton(
-                            onClick = action.onClick,
-                            modifier = Modifier.size(44.dp)
-                        ) {
-                            Icon(
-                                imageVector = action.icon,
-                                contentDescription = action.label,
-                                modifier = Modifier.size(26.dp),
-                                tint = Color(0xFFFFD54F)
-                            )
-                        }
-                        Text(
-                            text = action.label,
-                            fontSize = 10.sp,
-                            color = Color.White
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
             // Microphone (talk-back): tap, talk, tap again — he repeats you.
             Button(
                 onClick = ::onMicClick,
