@@ -5,8 +5,10 @@ import android.content.Context
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -14,7 +16,9 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -25,8 +29,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -37,11 +43,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AttachMoney
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Campaign
+import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.EmojiEmotions
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Send
-import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -52,6 +60,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -67,23 +76,27 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.talkingleo.app.R
 import com.talkingleo.app.audio.SoundEffects
 import com.talkingleo.app.audio.TtsManager
 import com.talkingleo.app.audio.VoiceRecorder
 import com.talkingleo.app.lion.Sheru3DView
 import com.talkingleo.app.lion.drawCashBill
-import com.talkingleo.app.lion.drawLuxuryRoom
 import com.talkingleo.app.lion.drawSheruBhai
+import java.time.LocalDate
 import kotlin.math.min
 import kotlin.math.sqrt
 import kotlin.random.Random
@@ -100,12 +113,15 @@ private val QuickPhrases = listOf(
     "Chai peelo, tension mat lo!"
 )
 
-private data class ShopItem(val name: String, val price: Int, val blurb: String)
-
-private val SHOP_ITEMS = listOf(
-    ShopItem("Gold Chain", 500, "An extra gold chain, for extra swagger."),
-    ShopItem("Diamond Shades", 300, "Shades so shiny, the sun wears shades too."),
-    ShopItem("Red Supercar", 1_000_000_000, "0 to 100 before you finish saying billion trillion.")
+private val SheruJokes = listOf(
+    "Why did the lion bring a ladder to the party? He heard the drinks were on the house — and Sheru Bhai likes to be on top!",
+    "I told my wallet a joke. Now it is empty — just like after I buy a supercar!",
+    "Why do I never get lost? Because wherever Sheru Bhai goes, that place becomes the destination!",
+    "My gold chain is so heavy, even my shadow needs a rest!",
+    "I asked the bank for a loan. The bank asked ME for a loan!",
+    "Why did the chicken cross the road? To get away from my roar, beta!",
+    "I do not chase money. Money chases me — it just cannot keep up!",
+    "My barber asked what style I want. I said: billionaire."
 )
 
 /** One falling cash bill: x across the screen, phase down the screen. */
@@ -135,14 +151,9 @@ fun TalkingScreen() {
     var eating by remember { mutableStateOf(false) }
     var bites by remember { mutableIntStateOf(0) }
     var showRename by remember { mutableStateOf(false) }
-    var showShop by remember { mutableStateOf(false) }
     var renameText by remember { mutableStateOf("") }
-    var owned by remember {
-        mutableStateOf(
-            prefs.getString("sheru_owned", "").orEmpty()
-                .split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
-        )
-    }
+    var lastDaily by remember { mutableStateOf(prefs.getString("sheru_daily", "") ?: "") }
+    var lastJoke by remember { mutableIntStateOf(-1) }
     // 3D lion: switches on automatically once a sheru.glb file is in
     // app/src/main/assets. Until then the 2D drawing is shown.
     val has3DModel = remember {
@@ -156,6 +167,10 @@ fun TalkingScreen() {
     var model3DLoaded by remember { mutableStateOf(false) }
     var actionName by remember { mutableStateOf("") }
     var actionKey by remember { mutableIntStateOf(0) }
+    // Camera orbit for the 3D lion: drag left/right to spin him around.
+    var azimuthDeg by remember { mutableStateOf(0f) }
+    var showRotateHint by remember { mutableStateOf(false) }
+    var danceKey by remember { mutableIntStateOf(0) }
 
     val ttsManager = remember {
         TtsManager(context).also { it.onSpeakingChanged = { speaking -> isTalking = speaking } }
@@ -211,6 +226,20 @@ fun TalkingScreen() {
         while (sleeping) {
             delay(3500)
             if (sleeping) soundEffects.playSnore()
+        }
+    }
+
+    // Show the "drag to spin him" hint once the 3D lion appears.
+    LaunchedEffect(model3DLoaded) {
+        if (model3DLoaded) showRotateHint = true
+    }
+
+    // Dance: spin Sheru Bhai a full 360 degrees.
+    LaunchedEffect(danceKey) {
+        if (danceKey == 0) return@LaunchedEffect
+        val start = azimuthDeg
+        animate(start, start + 360f, animationSpec = tween(1600, easing = LinearEasing)) { value, _ ->
+            azimuthDeg = value
         }
     }
 
@@ -401,6 +430,42 @@ fun TalkingScreen() {
         }
     }
 
+    fun dance() {
+        soundEffects.playTaDa()
+        addXp(10)
+        status = "Sheru Bhai dances! Billion trillion moves!"
+        say("Watch my moves, beta! Sheru Bhai can dance!", pitch = 1.5f)
+        danceKey++
+    }
+
+    fun tellJoke() {
+        var idx = Random.nextInt(SheruJokes.size)
+        if (SheruJokes.size > 1) {
+            while (idx == lastJoke) idx = Random.nextInt(SheruJokes.size)
+        }
+        lastJoke = idx
+        val joke = SheruJokes[idx]
+        status = joke
+        say(joke, pitch = 1.5f)
+        addXp(5)
+    }
+
+    fun claimDaily() {
+        val today = LocalDate.now().toString()
+        if (lastDaily == today) {
+            status = "Daily reward already claimed, beta! Come back tomorrow."
+            soundEffects.playPop()
+            return
+        }
+        lastDaily = today
+        prefs.edit().putString("sheru_daily", today).apply()
+        coins += 100
+        saveCoins()
+        soundEffects.playSuccess()
+        addXp(10)
+        status = "Daily reward! +100 coins, beta! Sheru Bhai loves you!"
+    }
+
     fun toggleSleep() {
         sleeping = !sleeping
         if (sleeping) {
@@ -413,267 +478,355 @@ fun TalkingScreen() {
         }
     }
 
-    fun buy(item: ShopItem) {
-        if (item.name in owned) return
-        if (coins < item.price) {
-            soundEffects.playPop()
-            status = "Not enough coins, beta! Press the money button to rain cash first!"
-            return
-        }
-        coins -= item.price
-        saveCoins()
-        owned = owned + item.name
-        prefs.edit().putString("sheru_owned", owned.joinToString(",")).apply()
-        soundEffects.playSuccess()
-        addXp(50)
-        status = "Sheru Bhai bought the ${item.name}! Billion trillion dollars!"
-    }
-
     val actions = listOf(
         HomeAction("Food", Icons.Filled.Restaurant, ::feed),
         HomeAction("Money", Icons.Filled.AttachMoney, ::moneyRain),
         HomeAction("Roar", Icons.Filled.Campaign, ::roar),
-        HomeAction(if (sleeping) "Wake" else "Sleep", Icons.Filled.Bedtime, ::toggleSleep),
-        HomeAction("Shop", Icons.Filled.ShoppingBag) { showShop = true }
+        HomeAction("Dance", Icons.Filled.MusicNote, ::dance),
+        HomeAction("Joke", Icons.Filled.EmojiEmotions, ::tellJoke),
+        HomeAction(if (sleeping) "Wake" else "Sleep", Icons.Filled.Bedtime, ::toggleSleep)
     )
 
-    Column(
+    // Full-screen mansion: the 3D lion (or the 2D drawing) fills the whole
+    // screen, and every control floats on top of him.
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp)
+            .pointerInput(Unit) {
+                detectTapGestures { offset ->
+                    // Same geometry as the drawing in the Canvas below,
+                    // but in pixels so taps land on the right body part
+                    // on any screen shape.
+                    val w = size.width.toFloat()
+                    val h = size.height.toFloat()
+                    val lionSize = min(w, h) * 0.80f
+                    val cx = w / 2f
+                    val cy = h * 0.52f
+                    fun d(px: Float, py: Float): Float {
+                        val dx = offset.x - px
+                        val dy = offset.y - py
+                        return sqrt(dx * dx + dy * dy)
+                    }
+                    val inLion = offset.x in (cx - 0.32f * lionSize)..(cx + 0.42f * lionSize) &&
+                        offset.y in (cy - 0.52f * lionSize)..(cy + 0.50f * lionSize)
+                    if (!inLion) return@detectTapGestures
+                    if (sleeping) {
+                        toggleSleep()
+                        return@detectTapGestures
+                    }
+                    if (model3DLoaded) {
+                        // A 3D model has no per-part tap zones: any tap
+                        // on him is a happy wave.
+                        onLionTapped(Reaction.GENERIC)
+                        return@detectTapGestures
+                    }
+                    val zone = when {
+                        d(cx, cy - 0.28f * lionSize) < 0.24f * lionSize -> Reaction.HEAD
+                        d(cx, cy + 0.05f * lionSize) < 0.20f * lionSize -> Reaction.BELLY
+                        d(cx - 0.17f * lionSize, cy + 0.16f * lionSize) < 0.09f * lionSize ||
+                            d(cx + 0.17f * lionSize, cy + 0.16f * lionSize) < 0.09f * lionSize -> Reaction.PAW
+                        d(cx + 0.33f * lionSize, cy + 0.02f * lionSize) < 0.11f * lionSize -> Reaction.TAIL
+                        else -> Reaction.GENERIC
+                    }
+                    onLionTapped(zone)
+                }
+            }
+            .pointerInput(Unit) {
+                // Drag left or right to spin Sheru Bhai around and see
+                // him from every side.
+                detectHorizontalDragGestures(
+                    onDragStart = { showRotateHint = false },
+                    onHorizontalDrag = { _, dragAmount ->
+                        azimuthDeg = (azimuthDeg + dragAmount * 0.5f).mod(360f)
+                    }
+                )
+            }
     ) {
-        // Top bar: level, name + XP, coins, rename.
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+        // The mansion itself, full screen behind the lion.
+        Image(
+            painter = painterResource(id = R.drawable.mansion_bg),
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop
+        )
+
+        // Sheru Bhai, big in the middle of the mansion.
+        if (!model3DLoaded) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val lionSize = min(size.width, size.height) * 0.80f
+                drawSheruBhai(
+                    center = Offset(size.width / 2f, size.height * 0.52f),
+                    size = lionSize,
+                    mouthOpen = mouthOpen,
+                    headTiltDeg = headTilt,
+                    bellyScale = bellyScale,
+                    pawWaveDeg = pawWave,
+                    tailSwishDeg = tailSwish,
+                    bounce = bounce,
+                    armsUp = if (raining) 1f else 0f,
+                    eating = if (eating) (bites / 3f) else 0f
+                )
+            }
+        }
+        // The 3D lion, when his .glb file is in the app — transparent,
+        // so the mansion stays visible behind him.
+        if (has3DModel) {
+            Sheru3DView(
+                modifier = Modifier.fillMaxSize(),
+                isTalking = isTalking,
+                actionName = actionName,
+                actionKey = actionKey,
+                azimuthDeg = azimuthDeg,
+                onModelAvailable = { model3DLoaded = it }
+            )
+        }
+
+        // Money rain + sleep dim, over the lion, under the controls.
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            if (raining) {
+                bills.forEach { bill ->
+                    val y = ((bill.phase + rainTick * bill.speed) % 1.2f) - 0.1f
+                    drawCashBill(
+                        Offset(bill.x * size.width, y * size.height),
+                        size.width * 0.15f,
+                        bill.rot
+                    )
+                }
+            }
+            if (sleeping) {
+                drawRect(Color(0xFF0D1B3E).copy(alpha = 0.45f))
+            }
+        }
+
+        // Dark scrim at the top so the level, name and coins read over
+        // the bright mansion.
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .height(170.dp)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color.Black.copy(alpha = 0.5f), Color.Transparent)
+                    )
+                )
+        )
+
+        // Top bar + speech bubble + spin hint, floating on the mansion.
+        Column(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(start = 12.dp, end = 12.dp, top = 8.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(46.dp)
-                    .background(Color(0xFFFFD54F), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "Lv $level",
-                    color = Color(0xFF4E342E),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-            Spacer(modifier = Modifier.width(8.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Talking $lionName",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
-                )
-                LinearProgressIndicator(
-                    progress = { xpProgress },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(6.dp),
-                    color = Color(0xFFB8860B),
-                    trackColor = Color(0xFFE0D5B8)
-                )
-            }
-            Spacer(modifier = Modifier.width(8.dp))
             Row(
-                modifier = Modifier
-                    .background(Color(0xFFFFF3C4), RoundedCornerShape(20.dp))
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
                     modifier = Modifier
-                        .size(20.dp)
+                        .size(46.dp)
                         .background(Color(0xFFFFD54F), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("$", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF4E342E))
+                    Text(
+                        text = "Lv $level",
+                        color = Color(0xFF4E342E),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("$coins", fontWeight = FontWeight.Bold)
-            }
-            if (model3DLoaded) {
-                Spacer(modifier = Modifier.width(6.dp))
-                Box(
+                Spacer(modifier = Modifier.width(8.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Talking $lionName",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                    LinearProgressIndicator(
+                        progress = { xpProgress },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp),
+                        color = Color(0xFFFFD54F),
+                        trackColor = Color.White.copy(alpha = 0.4f)
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Row(
                     modifier = Modifier
-                        .background(Color(0xFFFFD54F), RoundedCornerShape(12.dp))
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                    contentAlignment = Alignment.Center
+                        .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(20.dp))
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("3D", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF4E342E))
+                    Box(
+                        modifier = Modifier
+                            .size(20.dp)
+                            .background(Color(0xFFFFD54F), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("$", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF4E342E))
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("$coins", fontWeight = FontWeight.Bold, color = Color.White)
                 }
-            }
-            IconButton(onClick = {
-                renameText = lionName
-                showRename = true
-            }) {
-                Icon(Icons.Filled.Edit, contentDescription = "Rename Sheru Bhai")
-            }
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        // Sheru Bhai in his gold mansion — tap his head, belly, paw or tail.
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .pointerInput(Unit) {
-                    detectTapGestures { offset ->
-                        // Same geometry as the drawing in the Canvas below,
-                        // but in pixels so taps land on the right body part
-                        // on any screen shape.
-                        val w = size.width.toFloat()
-                        val h = size.height.toFloat()
-                        val lionSize = min(w, h) * 0.80f
-                        val cx = w / 2f
-                        val cy = h * 0.52f
-                        fun d(px: Float, py: Float): Float {
-                            val dx = offset.x - px
-                            val dy = offset.y - py
-                            return sqrt(dx * dx + dy * dy)
-                        }
-                        val inLion = offset.x in (cx - 0.32f * lionSize)..(cx + 0.42f * lionSize) &&
-                            offset.y in (cy - 0.52f * lionSize)..(cy + 0.50f * lionSize)
-                        if (!inLion) return@detectTapGestures
-                        if (sleeping) {
-                            toggleSleep()
-                            return@detectTapGestures
-                        }
-                        if (model3DLoaded) {
-                            // A 3D model has no per-part tap zones: any tap
-                            // on him is a happy wave.
-                            onLionTapped(Reaction.GENERIC)
-                            return@detectTapGestures
-                        }
-                        val zone = when {
-                            d(cx, cy - 0.28f * lionSize) < 0.24f * lionSize -> Reaction.HEAD
-                            d(cx, cy + 0.05f * lionSize) < 0.20f * lionSize -> Reaction.BELLY
-                            d(cx - 0.17f * lionSize, cy + 0.16f * lionSize) < 0.09f * lionSize ||
-                                d(cx + 0.17f * lionSize, cy + 0.16f * lionSize) < 0.09f * lionSize -> Reaction.PAW
-                            d(cx + 0.33f * lionSize, cy + 0.02f * lionSize) < 0.11f * lionSize -> Reaction.TAIL
-                            else -> Reaction.GENERIC
-                        }
-                        onLionTapped(zone)
+                if (model3DLoaded) {
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Box(
+                        modifier = Modifier
+                            .background(Color(0xFFFFD54F), RoundedCornerShape(12.dp))
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("3D", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF4E342E))
                     }
                 }
-        ) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                drawLuxuryRoom()
-                if (!model3DLoaded) {
-                    val lionSize = min(size.width, size.height) * 0.80f
-                    drawSheruBhai(
-                        center = Offset(size.width / 2f, size.height * 0.52f),
-                        size = lionSize,
-                        mouthOpen = mouthOpen,
-                        headTiltDeg = headTilt,
-                        bellyScale = bellyScale,
-                        pawWaveDeg = pawWave,
-                        tailSwishDeg = tailSwish,
-                        bounce = bounce,
-                        armsUp = if (raining) 1f else 0f,
-                        eating = if (eating) (bites / 3f) else 0f
+                IconButton(onClick = {
+                    renameText = lionName
+                    showRename = true
+                }) {
+                    Icon(
+                        Icons.Filled.Edit,
+                        contentDescription = "Rename Sheru Bhai",
+                        tint = Color.White
                     )
                 }
             }
-            // The 3D lion, when his .glb file is in the app — transparent,
-            // so the mansion room stays visible behind him.
-            if (has3DModel) {
-                Sheru3DView(
-                    modifier = Modifier.fillMaxSize(),
-                    isTalking = isTalking,
-                    actionName = actionName,
-                    actionKey = actionKey,
-                    onModelAvailable = { model3DLoaded = it }
-                )
-            }
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                if (raining) {
-                    bills.forEach { bill ->
-                        val y = ((bill.phase + rainTick * bill.speed) % 1.2f) - 0.1f
-                        drawCashBill(
-                            Offset(bill.x * size.width, y * size.height),
-                            size.width * 0.15f,
-                            bill.rot
-                        )
-                    }
-                }
-                if (sleeping) {
-                    drawRect(Color(0xFF0D1B3E).copy(alpha = 0.45f))
-                }
-            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
             // Speech bubble with what Sheru Bhai just said or did.
             if (status.isNotBlank()) {
                 Box(
                     modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = 10.dp, start = 12.dp, end = 12.dp)
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp)
                         .background(Color.White.copy(alpha = 0.95f), RoundedCornerShape(16.dp))
                         .padding(horizontal = 14.dp, vertical = 8.dp)
                 ) {
                     Text(
                         text = status,
                         textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.bodyMedium
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
             }
-            if (sleeping) {
-                Text(
-                    text = "Zzz",
+
+            if (showRotateHint) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Box(
                     modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(top = 8.dp, end = 16.dp)
-                        .alpha(zzzAlpha),
-                    fontSize = 30.sp,
-                    fontWeight = FontWeight.Bold,
+                        .align(Alignment.CenterHorizontally)
+                        .background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = "Drag left or right to spin Sheru around",
+                        color = Color.White,
+                        fontSize = 12.sp
+                    )
+                }
+            }
+        }
+
+        if (sleeping) {
+            Text(
+                text = "Zzz",
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .statusBarsPadding()
+                    .padding(top = 120.dp, end = 16.dp)
+                    .alpha(zzzAlpha),
+                fontSize = 30.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color.White
+            )
+        }
+
+        // Dark scrim at the bottom so the buttons read over the floor.
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(340.dp)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color.Transparent, Color.Black.copy(alpha = 0.6f))
+                    )
+                )
+        )
+
+        // Controls floating on the mansion: action bar, mic, type-to-say,
+        // and one-tap lines.
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            // Action bar: Food, Money, Roar, Dance, Joke, Sleep.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(28.dp))
+                    .padding(horizontal = 6.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                actions.forEach { action ->
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        IconButton(
+                            onClick = action.onClick,
+                            modifier = Modifier.size(44.dp)
+                        ) {
+                            Icon(
+                                imageVector = action.icon,
+                                contentDescription = action.label,
+                                modifier = Modifier.size(26.dp),
+                                tint = Color(0xFFFFD54F)
+                            )
+                        }
+                        Text(
+                            text = action.label,
+                            fontSize = 10.sp,
+                            color = Color.White
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Daily reward: +100 coins, once a day.
+            OutlinedButton(
+                onClick = ::claimDaily,
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = Color(0xFFFFD54F),
+                    containerColor = Color.Black.copy(alpha = 0.45f)
+                )
+            ) {
+                Icon(
+                    Icons.Filled.CardGiftcard,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = if (lastDaily == LocalDate.now().toString()) "Daily reward claimed" else "Claim daily reward +100",
+                    fontSize = 12.sp,
                     color = Color.White
                 )
             }
-        }
 
-        Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
-        // Action bar, Talking Tom style: Food, Money, Roar, Sleep, Shop.
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly
-        ) {
-            actions.forEach { action ->
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Button(
-                        onClick = action.onClick,
-                        modifier = Modifier.size(56.dp),
-                        shape = CircleShape,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFFFD54F),
-                            contentColor = Color(0xFF4E342E)
-                        )
-                    ) {
-                        Icon(
-                            imageVector = action.icon,
-                            contentDescription = action.label,
-                            modifier = Modifier.size(26.dp)
-                        )
-                    }
-                    Text(
-                        text = action.label,
-                        fontSize = 11.sp,
-                        modifier = Modifier.padding(top = 2.dp)
-                    )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        // Microphone (talk-back): tap, talk, tap again — he repeats you.
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center
-        ) {
+            // Microphone (talk-back): tap, talk, tap again — he repeats you.
             Button(
                 onClick = ::onMicClick,
                 modifier = Modifier.size(76.dp),
@@ -689,45 +842,61 @@ fun TalkingScreen() {
                     modifier = Modifier.size(34.dp)
                 )
             }
-        }
 
-        Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
-        // Type something for Sheru Bhai to read out loud.
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            OutlinedTextField(
-                value = typedText,
-                onValueChange = { typedText = it },
-                modifier = Modifier.weight(1f),
-                placeholder = { Text("Type something for Sheru Bhai to say…") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { sayTypedText() })
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            IconButton(onClick = ::sayTypedText) {
-                Icon(Icons.Filled.Send, contentDescription = "Sheru Bhai, say it!")
+            // Type something for Sheru Bhai to read out loud.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedTextField(
+                    value = typedText,
+                    onValueChange = { typedText = it },
+                    modifier = Modifier.weight(1f),
+                    placeholder = { Text("Type something for Sheru Bhai to say…") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                    keyboardActions = KeyboardActions(onSend = { sayTypedText() }),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = Color.White.copy(alpha = 0.92f),
+                        unfocusedContainerColor = Color.White.copy(alpha = 0.92f),
+                        focusedTextColor = Color(0xFF212121),
+                        unfocusedTextColor = Color(0xFF212121)
+                    )
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                IconButton(onClick = ::sayTypedText) {
+                    Icon(
+                        Icons.Filled.Send,
+                        contentDescription = "Sheru Bhai, say it!",
+                        tint = Color(0xFFFFD54F)
+                    )
+                }
             }
-        }
 
-        Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
-        // One-tap Sheru Bhai lines.
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            QuickPhrases.forEach { phrase ->
-                OutlinedButton(onClick = {
-                    status = "$lionName says: \"$phrase\""
-                    say(phrase, pitch = 1.5f)
-                }) {
-                    Text(phrase)
+            // One-tap Sheru Bhai lines.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                QuickPhrases.forEach { phrase ->
+                    OutlinedButton(
+                        onClick = {
+                            status = "$lionName says: \"$phrase\""
+                            say(phrase, pitch = 1.5f)
+                        },
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = Color.White,
+                            containerColor = Color.Black.copy(alpha = 0.45f)
+                        )
+                    ) {
+                        Text(phrase)
+                    }
                 }
             }
         }
@@ -760,45 +929,6 @@ fun TalkingScreen() {
             dismissButton = {
                 TextButton(onClick = { showRename = false }) {
                     Text("Cancel")
-                }
-            }
-        )
-    }
-
-    // Sheru Bhai Store.
-    if (showShop) {
-        AlertDialog(
-            onDismissRequest = { showShop = false },
-            title = { Text("Sheru Bhai Store") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SHOP_ITEMS.forEach { item ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(item.name, fontWeight = FontWeight.Bold)
-                                Text(item.blurb, style = MaterialTheme.typography.bodySmall)
-                                Text(
-                                    "${item.price} coins",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                            Button(
-                                onClick = { buy(item) },
-                                enabled = item.name !in owned
-                            ) {
-                                Text(if (item.name in owned) "Owned" else "Buy")
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showShop = false }) {
-                    Text("Close")
                 }
             }
         )

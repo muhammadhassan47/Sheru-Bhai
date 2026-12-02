@@ -6,12 +6,13 @@ and reacts when you poke his head, belly, paw or tail.
 
 ## Features
 
-- **Talking Tom-style design:** Sheru Bhai stands in his gold mansion
-  (chandelier, red carpet, cash table, supercar in the window), with a
-  level badge, XP bar and coins counter on top and a round action bar
-  below — just like Talking Tom.
-- **The real Sheru Bhai look:** standing white lion in a white suit with
-  a gold chain, gold tie and black sunglasses.
+- **Full-screen mansion:** Sheru Bhai stands big in a bright luxury
+  mansion (grand staircase, marble columns, chandelier) that fills the
+  whole screen — every button floats on top of him, Talking Tom style.
+- **The real Sheru Bhai look:** standing white lion in a cream/white
+  suit with a gold chain, gold tie and black sunglasses.
+- **Spin him around:** drag left or right on the screen to see Sheru
+  Bhai from every side — a full 360° turn.
 - **Talk-back:** tap the microphone, say something, tap again — Sheru
   Bhai repeats it back at a high pitch while his mouth moves.
 - **Read my text:** type anything and Sheru Bhai reads it out loud in a
@@ -20,9 +21,10 @@ and reacts when you poke his head, belly, paw or tail.
   (high five), tail (swish) or anywhere else (happy bounce).
 - **Money rain:** his signature move — he throws his arms up and cash
   rains down while he shouts "Billion trillion dollars!" (+50 coins).
-- **Food, Roar, Sleep, Shop:** feed him a burger, hear a real roar, put
-  him to sleep (tap him to wake him), and spend coins in the Sheru Bhai
-  Store (Gold Chain, Diamond Shades, Red Supercar).
+- **Food, Roar, Dance, Joke, Sleep:** feed him a burger, hear a real
+  roar, watch him spin a full 360° dance, hear one of his jokes, or put
+  him to sleep (tap him to wake him).
+- **Daily reward:** claim +100 coins once a day from the gift button.
 - **Real sound effects:** cha-ching coins, cash rustle, a deep roar,
   giggles, munching, snores and level-up fanfares — all synthesized in
   the app, no audio files needed.
@@ -36,7 +38,12 @@ and reacts when you poke his head, belly, paw or tail.
 - Kotlin + Jetpack Compose, single screen, portrait only.
 - Android TextToSpeech for Leo's voice (works offline with the system voice).
 - MediaRecorder + MediaPlayer with a raised playback pitch for talk-back.
-- The lion and the background scene are drawn with Canvas — no image assets.
+- The mansion background is a real image (`app/src/main/res/drawable/mansion_bg.webp`);
+  the 2D fallback lion is drawn with Canvas.
+- The 3D lion is rendered with Google Filament through a manual setup
+  (Engine/Renderer/Scene/View/Camera + gltfio AssetLoader) — a
+  transparent swapchain, so the mansion stays visible behind him, and
+  an orbit camera, so dragging spins him around.
 - No ads, no accounts, no network. Only permission: microphone
   (RECORD_AUDIO), needed so Leo can repeat you.
 
@@ -50,7 +57,8 @@ next to the coins; if not, the 2D lion is shown and everything still
 works. The app plays the model's animations by name when they exist:
 Idle, Talk, Roar, Wave, Dance. The .glb is a binary file, so it is not
 in the GitHub repo — add it to your cloned project yourself, or get it
-in the zip.
+in the zip. The sheru.glb in the zip has the suit recoloured from dark
+navy to cream/white, to match the reference look.
 
 ## Run it
 
@@ -67,3 +75,22 @@ in the zip.
 - Min SDK 26, target SDK 35, version 1.0.0.
 - Static check only on the machine that built this — it has no Android SDK,
   so the first Gradle sync in Android Studio is the real compile check.
+
+## v3.0 redesign (2026-12-02)
+
+The first 3D version had three problems, all fixed here:
+
+- **Black background:** ModelViewer creates its swapchain with the
+  default (opaque) flags, so the surface came out solid black and hid
+  the mansion. The 3D view is now a manual Filament setup with
+  `CONFIG_TRANSPARENT` on the swapchain and a translucent view, so the
+  mansion image shows through around the lion.
+- **Small and dark lion:** the camera now sits closer (about 80% of the
+  screen height), the exposure is two stops brighter, and there are
+  three strong lights (warm key, cool fill, rim). His suit is also
+  recoloured cream/white in the .glb.
+- **Basic layout:** the scene is now full screen with the controls
+  floating on top, the action bar is a dark glass bar with six actions
+  (Food, Money, Roar, Dance, Joke, Sleep), and the Shop is gone — its
+  items could never show on the 3D model. Dance spins him 360°, Joke
+  makes him tell a Hinglish joke, and the gift button is a daily reward.
