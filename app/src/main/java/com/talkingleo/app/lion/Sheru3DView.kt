@@ -1,9 +1,8 @@
 package com.talkingleo.app.lion
 
-import android.graphics.PixelFormat
 import android.opengl.Matrix
-import android.view.SurfaceHolder
-import android.view.SurfaceView
+import android.view.Surface
+import android.view.TextureView
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -23,9 +22,9 @@ import com.google.android.filament.LightManager
 import com.google.android.filament.Renderer
 import com.google.android.filament.Scene
 import com.google.android.filament.SwapChain
-import com.google.android.filament.SwapChainFlags
 import com.google.android.filament.View
 import com.google.android.filament.Viewport
+import com.google.android.filament.android.UiHelper
 import com.google.android.filament.gltfio.AssetLoader
 import com.google.android.filament.gltfio.FilamentAsset
 import com.google.android.filament.gltfio.Gltfio
@@ -65,6 +64,7 @@ private class FilamentHolder {
     var camera: Camera? = null
     var cameraEntity: Int = 0
     var swapChain: SwapChain? = null
+    var uiHelper: UiHelper? = null
     var assetLoader: AssetLoader? = null
     var resourceLoader: ResourceLoader? = null
     var asset: FilamentAsset? = null
@@ -75,6 +75,7 @@ private class FilamentHolder {
     var loadReported: Boolean = false
     var renderFailureReported: Boolean = false
     var activeAnim: String = "Idle"
+    var activeAnimOneShot: Boolean = false
     var activeAnimStartNanos: Long = 0L
     var lastActionKey: Int = 0
 }
@@ -196,14 +197,14 @@ fun Sheru3DView(
     // falls back to the 2D lion (instead of crashing) if rendering fails.
     LaunchedEffect(Unit) {
         while (isActive && alive) {
-            val h = holder
-            val engine = h.engine
-            val renderer = h.renderer
-            val view = h.view
-            val swapChain = h.swapChain
-            val camera = h.camera
+            val engine = holder.engine
+            val renderer = holder.renderer
+            val view = holder.view
+            val swapChain = holder.swapChain
+            val camera = holder.camera
+            val uiHelper = holder.uiHelper
             if (engine == null || renderer == null || view == null ||
-                swapChain == null || camera == null
+                swapChain == null || camera == null || uiHelper?.isReadyToRender != true
             ) {
                 delay(50)
                 continue
@@ -222,33 +223,54 @@ fun Sheru3DView(
                         0.0, 1.0, 0.0
                     )
                     // Animation for this moment.
-                    val animator = h.animator
+                    val animator = holder.animator
                     if (animator != null && animator.animationCount > 0) {
                         val key = latestActionKey.value
-                        if (key != 0 && key != h.lastActionKey) {
-                            h.lastActionKey = key
-                            findAnim(h.animNames, latestActionName.value)?.let {
-                                h.activeAnim = it
-                                h.activeAnimStartNanos = frameTimeNanos
+                        if (key != 0 && key != holder.lastActionKey) {
+                            holder.lastActionKey = key
+                            findAnim(holder.animNames, latestActionName.value)?.let {
+                                holder.activeAnim = it
+                                holder.activeAnimOneShot = !it.equals("Idle", ignoreCase = true)
+                                holder.activeAnimStartNanos = frameTimeNanos
                             }
                         }
                         val wanted = when {
-                            latestTalking.value && findAnim(h.animNames, "Talk") != null -> "Talk"
-                            else -> h.activeAnim
+                            latestTalking.value && findAnim(holder.animNames, "Talk") != null -> "Talk"
+                            else -> holder.activeAnim
                         }
-                        val animName = findAnim(h.animNames, wanted)
-                            ?: findAnim(h.animNames, "Idle")
+                        val animName = findAnim(holder.animNames, wanted)
+                            ?: findAnim(holder.animNames, "Idle")
                         if (animName != null) {
-                            val idx = h.animNames.indexOf(animName)
-                            val duration =
-                                animator.getAnimationDuration(idx).coerceAtLeast(0.1f)
-                            val elapsed =
-                                ((frameTimeNanos - h.activeAnimStartNanos) / 1_000_000_000f) % duration
-                            animator.applyAnimation(idx, elapsed)
-                            animator.updateBoneMatrices()
+                            val idx = holder.animNames.indexOf(animName)
+                            if (idx >= 0) {
+                                val duration =
+                                    animator.getAnimationDuration(idx).coerceAtLeast(0.1f)
+                                val elapsedSec =
+                                    ((frameTimeNanos - holder.activeAnimStartNanos) / 1_000_000_000f)
+                                        .coerceAtLeast(0f)
+                                if (holder.activeAnimOneShot &&
+                                    !latestTalking.value &&
+                                    animName == holder.activeAnim &&
+                                    elapsedSec >= duration
+                                ) {
+                                    holder.activeAnim = "Idle"
+                                    holder.activeAnimOneShot = false
+                                    holder.activeAnimStartNanos = frameTimeNanos
+                                    val idleName = findAnim(holder.animNames, "Idle")
+                                    val idleIdx = if (idleName != null) holder.animNames.indexOf(idleName) else -1
+                                    if (idleIdx >= 0) {
+                                        animator.applyAnimation(idleIdx, 0f)
+                                    } else {
+                                        animator.applyAnimation(idx, 0f)
+                                    }
+                                } else {
+                                    animator.applyAnimation(idx, elapsedSec % duration)
+                                }
+                                animator.updateBoneMatrices()
+                            }
                         }
                     }
-                    if (renderer.beginFrame(swapChain)) {
+                    if (renderer.beginFrame(swapChain, frameTimeNanos)) {
                         renderer.render(view)
                         renderer.endFrame()
                     }
@@ -256,8 +278,8 @@ fun Sheru3DView(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                if (!h.renderFailureReported) {
-                    h.renderFailureReported = true
+                if (!holder.renderFailureReported) {
+                    holder.renderFailureReported = true
                     latestAvailable.value(false)
                 }
                 break
@@ -268,59 +290,22 @@ fun Sheru3DView(
     AndroidView(
         modifier = modifier,
         factory = { ctx ->
-            SurfaceView(ctx).also { surfaceView ->
-                // Transparent surface: the mansion image drawn behind this
-                // view stays visible around the lion.
-                surfaceView.holder.setFormat(PixelFormat.TRANSLUCENT)
-                surfaceView.setZOrderOnTop(false)
-                surfaceView.holder.addCallback(object : SurfaceHolder.Callback {
-                    override fun surfaceCreated(holder: SurfaceHolder) {
-                        try {
-                            val engine = holder.engine ?: return
-                            if (holder.swapChain == null) {
-                                holder.swapChain = engine.createSwapChain(
-                                    holder.surface,
-                                    SwapChainFlags.CONFIG_TRANSPARENT
-                                )
-                            }
-                        } catch (_: Exception) {
-                        }
-                    }
-
-                    override fun surfaceChanged(
-                        holder: SurfaceHolder,
-                        format: Int,
-                        width: Int,
-                        height: Int
-                    ) {
-                        try {
-                            val engine = holder.engine ?: return
-                            if (holder.swapChain == null) {
-                                holder.swapChain = engine.createSwapChain(
-                                    holder.surface,
-                                    SwapChainFlags.CONFIG_TRANSPARENT
-                                )
-                            }
-                            holder.view?.viewport = Viewport(0, 0, width, height)
-                            val aspect = if (height > 0) width.toDouble() / height else 0.5
-                            holder.camera?.setProjection(40.0, aspect, 0.05, 100.0)
-                        } catch (_: Exception) {
-                        }
-                    }
-
-                    override fun surfaceDestroyed(holder: SurfaceHolder) {
-                        try {
-                            holder.swapChain?.let { holder.engine?.destroySwapChain(it) }
-                        } catch (_: Exception) {
-                        }
-                        holder.swapChain = null
-                    }
-                })
+            TextureView(ctx).also { textureView ->
+                // Transparent TextureView: composites directly in the Compose
+                // layer order, above the mansion background and below the HUD.
+                val uiHelper = UiHelper(UiHelper.ContextErrorPolicy.DONT_CHECK).apply {
+                    isOpaque = false
+                }
+                holder.uiHelper = uiHelper
                 try {
                     Utils.init()
                     Gltfio.init()
                     val engine = Engine.create()
-                    val renderer = engine.createRenderer()
+                    val renderer = engine.createRenderer().apply {
+                        clearOptions = Renderer.ClearOptions().apply {
+                            clear = true
+                        }
+                    }
                     val scene = engine.createScene()
                     val view = engine.createView()
                     view.scene = scene
@@ -335,7 +320,7 @@ fun Sheru3DView(
                     // about two stops more light, so the lion is easy
                     // to see instead of dark.
                     camera.setExposure(8f, 1f / 125f, 100f)
-                    camera.setProjection(40.0, 0.5, 0.05, 100.0)
+                    camera.setProjection(40.0, 0.5, 0.05, 100.0, Camera.Fov.VERTICAL)
                     view.camera = camera
                     holder.camera = camera
                     holder.cameraEntity = camEntity
@@ -367,10 +352,35 @@ fun Sheru3DView(
                     holder.assetLoader =
                         AssetLoader(engine, UbershaderProvider(engine), em)
                     holder.resourceLoader = ResourceLoader(engine)
+
+                    uiHelper.renderCallback = object : UiHelper.RendererCallback {
+                        override fun onNativeWindowChanged(surface: Surface) {
+                            try {
+                                holder.swapChain?.let { engine.destroySwapChain(it) }
+                                holder.swapChain = engine.createSwapChain(surface, uiHelper.swapChainFlags)
+                            } catch (_: Exception) {
+                            }
+                        }
+
+                        override fun onDetachedFromSurface() {
+                            try {
+                                holder.swapChain?.let { engine.destroySwapChain(it) }
+                            } catch (_: Exception) {
+                            }
+                            holder.swapChain = null
+                        }
+
+                        override fun onResized(width: Int, height: Int) {
+                            view.viewport = Viewport(0, 0, width, height)
+                            val aspect = if (height > 0) width.toDouble() / height else 0.5
+                            camera.setProjection(40.0, aspect, 0.05, 100.0, Camera.Fov.VERTICAL)
+                        }
+                    }
+                    uiHelper.attachTo(textureView)
                 } catch (_: Exception) {
                     // Filament could not start on this device: fall back
                     // to the 2D lion instead of crashing the app.
-                    surfaceView.post { reportLoad(false) }
+                    textureView.post { reportLoad(false) }
                 }
             }
         }
@@ -379,6 +389,10 @@ fun Sheru3DView(
     DisposableEffect(Unit) {
         onDispose {
             alive = false
+            try {
+                holder.uiHelper?.detach()
+            } catch (_: Exception) {
+            }
             try {
                 holder.asset?.let { holder.assetLoader?.destroyAsset(it) }
             } catch (_: Exception) {
@@ -418,6 +432,7 @@ fun Sheru3DView(
                 holder.engine?.destroy()
             } catch (_: Exception) {
             }
+            holder.uiHelper = null
             holder.engine = null
             holder.swapChain = null
         }
