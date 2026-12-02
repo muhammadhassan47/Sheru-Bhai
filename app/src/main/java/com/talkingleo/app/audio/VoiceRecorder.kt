@@ -8,7 +8,7 @@ import java.io.File
 
 /**
  * Records the user's voice with the microphone and plays it back at a
- * higher pitch, so Leo repeats what you say in a funny squeaky voice —
+ * higher pitch, so Sheru Bhai repeats what you say in a funny squeaky voice —
  * just like Talking Tom.
  *
  * Recording is saved to a small temporary file in the app cache, so no

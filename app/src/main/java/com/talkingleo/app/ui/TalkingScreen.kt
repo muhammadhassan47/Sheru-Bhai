@@ -14,6 +14,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -29,19 +30,25 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AttachMoney
+import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -58,78 +65,118 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.talkingleo.app.audio.SoundEffects
 import com.talkingleo.app.audio.TtsManager
 import com.talkingleo.app.audio.VoiceRecorder
-import com.talkingleo.app.lion.drawLion
-import com.talkingleo.app.lion.drawScene
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import com.talkingleo.app.lion.drawCashBill
+import com.talkingleo.app.lion.drawLuxuryRoom
+import com.talkingleo.app.lion.drawSheruBhai
 import kotlin.math.min
 import kotlin.math.sqrt
+import kotlin.random.Random
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
-private enum class Reaction { NONE, HEAD, BELLY, PAW, TAIL, GENERIC }
+private enum class Reaction { HEAD, BELLY, PAW, TAIL, GENERIC, NONE }
 
-private val QuickPhrases = listOf("Hello!", "Roar!", "I love you!", "Good morning!", "Ha ha ha!")
+private val QuickPhrases = listOf(
+    "Billion trillion dollars!",
+    "Paisa hi paisa!",
+    "Sheru Bhai is here!",
+    "I am the boss!",
+    "Chai peelo, tension mat lo!"
+)
+
+private data class ShopItem(val name: String, val price: Int, val blurb: String)
+
+private val SHOP_ITEMS = listOf(
+    ShopItem("Gold Chain", 500, "An extra gold chain, for extra swagger."),
+    ShopItem("Diamond Shades", 300, "Shades so shiny, the sun wears shades too."),
+    ShopItem("Red Supercar", 1_000_000_000, "0 to 100 before you finish saying billion trillion.")
+)
+
+/** One falling cash bill: x across the screen, phase down the screen. */
+private data class Bill(val x: Float, val phase: Float, val rot: Float, val speed: Float)
+
+private data class HomeAction(val label: String, val icon: ImageVector, val onClick: () -> Unit)
 
 @Composable
 fun TalkingScreen() {
     val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("talking_leo", Context.MODE_PRIVATE) }
     val scope = rememberCoroutineScope()
 
-    // Leo's name, saved on the phone.
-    val prefs = remember { context.getSharedPreferences("talking_leo", Context.MODE_PRIVATE) }
     var lionName by remember { mutableStateOf(prefs.getString("leo_name", "Sheru Bhai") ?: "Sheru Bhai") }
-    var showRename by remember { mutableStateOf(false) }
-    var renameText by remember { mutableStateOf(lionName) }
-
-    var status by remember { mutableStateOf("Tap Leo's head, belly, paw or tail!") }
     var typedText by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf("Tap Sheru Bhai, or press the mic and talk to him!") }
+    var isTalking by remember { mutableStateOf(false) }
     var isRecording by remember { mutableStateOf(false) }
-    var isTalkingTts by remember { mutableStateOf(false) }
-    var isPlayingBack by remember { mutableStateOf(false) }
     var roaring by remember { mutableStateOf(false) }
-    var blink by remember { mutableStateOf(false) }
     var reaction by remember { mutableStateOf(Reaction.NONE) }
     var reactionKey by remember { mutableIntStateOf(0) }
-
-    val isTalking = isTalkingTts || isPlayingBack || roaring
+    var coins by remember { mutableIntStateOf(prefs.getInt("sheru_coins", 100)) }
+    var totalXp by remember { mutableIntStateOf(prefs.getInt("sheru_xp", 0)) }
+    var sleeping by remember { mutableStateOf(false) }
+    var raining by remember { mutableStateOf(false) }
+    var rainTick by remember { mutableIntStateOf(0) }
+    var eating by remember { mutableStateOf(false) }
+    var bites by remember { mutableIntStateOf(0) }
+    var showRename by remember { mutableStateOf(false) }
+    var showShop by remember { mutableStateOf(false) }
+    var renameText by remember { mutableStateOf("") }
+    var owned by remember {
+        mutableStateOf(
+            prefs.getString("sheru_owned", "").orEmpty()
+                .split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        )
+    }
 
     val ttsManager = remember {
-        TtsManager(context.applicationContext).also { manager ->
-            manager.onSpeakingChanged = { speaking -> isTalkingTts = speaking }
-        }
+        TtsManager(context).also { it.onSpeakingChanged = { speaking -> isTalking = speaking } }
     }
     val voiceRecorder = remember {
-        VoiceRecorder(context.applicationContext).also { recorder ->
-            recorder.onPlayingChanged = { playing -> isPlayingBack = playing }
-        }
+        VoiceRecorder(context).also { it.onPlayingChanged = { playing -> isTalking = playing } }
     }
+    val soundEffects = remember { SoundEffects() }
+
     DisposableEffect(Unit) {
         onDispose {
             ttsManager.shutdown()
             voiceRecorder.release()
+            soundEffects.release()
         }
     }
 
-    // Leo blinks every few seconds.
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay((2200..4200).random().toLong())
-            blink = true
-            delay(150)
-            blink = false
+    val level = totalXp / 100 + 1
+    val xpProgress = (totalXp % 100) / 100f
+
+    fun saveCoins() = prefs.edit().putInt("sheru_coins", coins).apply()
+    fun saveXp() = prefs.edit().putInt("sheru_xp", totalXp).apply()
+
+    fun addXp(amount: Int) {
+        val oldLevel = totalXp / 100 + 1
+        totalXp += amount
+        saveXp()
+        val newLevel = totalXp / 100 + 1
+        if (newLevel > oldLevel) {
+            soundEffects.playTaDa()
+            status = "Level up! Sheru Bhai is now level $newLevel!"
         }
     }
 
-    // A poke reaction lasts just under a second, then Leo relaxes.
+    // A poke reaction lasts just under a second, then Sheru Bhai relaxes.
     LaunchedEffect(reactionKey) {
         if (reaction != Reaction.NONE) {
             delay(900)
@@ -137,7 +184,23 @@ fun TalkingScreen() {
         }
     }
 
-    // Mouth opens and closes while Leo talks.
+    // Falling bills while it rains money.
+    LaunchedEffect(raining) {
+        while (raining) {
+            delay(50)
+            rainTick++
+        }
+    }
+
+    // A snore every few seconds while he sleeps.
+    LaunchedEffect(sleeping) {
+        while (sleeping) {
+            delay(3500)
+            if (sleeping) soundEffects.playSnore()
+        }
+    }
+
+    // Mouth opens and closes while Sheru Bhai talks.
     val mouthTransition = rememberInfiniteTransition(label = "mouth")
     val mouthAnim by mouthTransition.animateFloat(
         initialValue = 0.15f,
@@ -159,9 +222,29 @@ fun TalkingScreen() {
     val tailSwish by animateFloatAsState(if (reaction == Reaction.TAIL) 25f else 0f, springSpec, label = "tailSwish")
     val bounce by animateFloatAsState(if (reaction == Reaction.GENERIC) 1f else 0f, springSpec, label = "bounce")
 
+    // Gentle pulsing "Zzz" while he sleeps.
+    val zzzTransition = rememberInfiniteTransition(label = "zzz")
+    val zzzAlpha by zzzTransition.animateFloat(
+        initialValue = 0.4f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(animation = tween(900), repeatMode = RepeatMode.Reverse),
+        label = "zzzAlpha"
+    )
+
+    val bills = remember {
+        List(14) {
+            Bill(
+                x = Random.nextFloat() * 0.9f + 0.05f,
+                phase = Random.nextFloat(),
+                rot = (-30..30).random().toFloat(),
+                speed = 0.02f + Random.nextFloat() * 0.02f
+            )
+        }
+    }
+
     fun say(text: String, pitch: Float = 1.5f, rate: Float = 0.95f) {
         if (!ttsManager.isReady) {
-            status = "Leo's voice is still warming up — try again in a second."
+            status = "Sheru Bhai's voice is still warming up — try again in a second."
             return
         }
         ttsManager.speak(text, pitch, rate)
@@ -173,23 +256,28 @@ fun TalkingScreen() {
         when (zone) {
             Reaction.HEAD -> {
                 status = "$lionName giggles!"
-                say("Hee hee! That tickles!", pitch = 1.6f)
+                soundEffects.playGiggle()
+                say("Hee hee! Careful, beta, don't mess the hair!", pitch = 1.6f)
             }
             Reaction.BELLY -> {
                 status = "$lionName laughs!"
-                say("Ha ha ha! My tummy!", pitch = 1.6f)
+                soundEffects.playGiggle()
+                say("Ha ha ha! Sheru Bhai is laughing!", pitch = 1.6f)
             }
             Reaction.PAW -> {
-                status = "$lionName waves at you!"
-                say("Hi! High five!", pitch = 1.5f)
+                status = "$lionName gives you a high five!"
+                soundEffects.playPop()
+                say("High five, beta! Sheru Bhai likes you!", pitch = 1.5f)
             }
             Reaction.TAIL -> {
                 status = "$lionName swishes his tail!"
-                say("Hey! That is my tail!", pitch = 1.5f)
+                soundEffects.playPop()
+                say("Oye! My tail is not a toy!", pitch = 1.5f)
             }
             Reaction.GENERIC -> {
                 status = "$lionName is happy to see you!"
-                say("Hehe!", pitch = 1.6f)
+                soundEffects.playPop()
+                say("Hehe! Sheru Bhai is here!", pitch = 1.6f)
             }
             Reaction.NONE -> Unit
         }
@@ -212,7 +300,7 @@ fun TalkingScreen() {
         if (granted) {
             beginRecording()
         } else {
-            status = "Leo needs the microphone so he can repeat you. You can allow it in Settings."
+            status = "Sheru Bhai needs the microphone so he can repeat you. You can allow it in Settings."
         }
     }
 
@@ -248,43 +336,153 @@ fun TalkingScreen() {
     fun roar() {
         roaring = true
         status = "$lionName ROARS!"
-        say("ROAAAR!", pitch = 0.7f, rate = 0.8f)
+        soundEffects.playRoar()
+        addXp(10)
         scope.launch {
             delay(1200)
             roaring = false
         }
     }
 
+    fun feed() {
+        if (eating) return
+        eating = true
+        bites = 0
+        status = "Sheru Bhai eats a burger! Yum!"
+        say("Yum yum! Very tasty, beta!", pitch = 1.5f)
+        addXp(10)
+        scope.launch {
+            repeat(3) {
+                delay(500)
+                bites++
+                soundEffects.playMunch()
+            }
+            delay(400)
+            eating = false
+            bites = 0
+        }
+    }
+
+    fun moneyRain() {
+        if (raining) return
+        raining = true
+        rainTick = 0
+        soundEffects.playCashRain()
+        coins += 50
+        saveCoins()
+        addXp(15)
+        status = "Billion trillion dollars! Paisa hi paisa!"
+        say("Billion trillion dollars! Paisa hi paisa!", pitch = 1.3f)
+        scope.launch {
+            delay(2200)
+            raining = false
+        }
+    }
+
+    fun toggleSleep() {
+        sleeping = !sleeping
+        if (sleeping) {
+            ttsManager.stop()
+            status = "Sheru Bhai is sleeping… tap him to wake him up."
+            soundEffects.playSnore()
+        } else {
+            status = "Sheru Bhai woke up! Fresh and rich!"
+            soundEffects.playPop()
+        }
+    }
+
+    fun buy(item: ShopItem) {
+        if (item.name in owned) return
+        if (coins < item.price) {
+            soundEffects.playPop()
+            status = "Not enough coins, beta! Press the money button to rain cash first!"
+            return
+        }
+        coins -= item.price
+        saveCoins()
+        owned = owned + item.name
+        prefs.edit().putString("sheru_owned", owned.joinToString(",")).apply()
+        soundEffects.playSuccess()
+        addXp(50)
+        status = "Sheru Bhai bought the ${item.name}! Billion trillion dollars!"
+    }
+
+    val actions = listOf(
+        HomeAction("Food", Icons.Filled.Restaurant, ::feed),
+        HomeAction("Money", Icons.Filled.AttachMoney, ::moneyRain),
+        HomeAction("Roar", Icons.Filled.Campaign, ::roar),
+        HomeAction(if (sleeping) "Wake" else "Sleep", Icons.Filled.Bedtime, ::toggleSleep),
+        HomeAction("Shop", Icons.Filled.ShoppingBag) { showShop = true }
+    )
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(16.dp)
     ) {
-        // Header with Leo's name (tap the pencil to rename him).
+        // Top bar: level, name + XP, coins, rename.
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            Box(
+                modifier = Modifier
+                    .size(46.dp)
+                    .background(Color(0xFFFFD54F), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "Lv $level",
+                    color = Color(0xFF4E342E),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "Talking $lionName",
-                    style = MaterialTheme.typography.headlineMedium
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
                 )
-                Text(
-                    text = "Your talking lion friend",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.secondary
+                LinearProgressIndicator(
+                    progress = { xpProgress },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp),
+                    color = Color(0xFFB8860B),
+                    trackColor = Color(0xFFE0D5B8)
                 )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Row(
+                modifier = Modifier
+                    .background(Color(0xFFFFF3C4), RoundedCornerShape(20.dp))
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(20.dp)
+                        .background(Color(0xFFFFD54F), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("$", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF4E342E))
+                }
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("$coins", fontWeight = FontWeight.Bold)
             }
             IconButton(onClick = {
                 renameText = lionName
                 showRename = true
             }) {
-                Icon(Icons.Filled.Edit, contentDescription = "Rename Leo")
+                Icon(Icons.Filled.Edit, contentDescription = "Rename Sheru Bhai")
             }
         }
 
-        // Leo himself — tap his head, belly, paw or tail.
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // Sheru Bhai in his gold mansion — tap his head, belly, paw or tail.
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -296,89 +494,152 @@ fun TalkingScreen() {
                         // on any screen shape.
                         val w = size.width.toFloat()
                         val h = size.height.toFloat()
-                        val lionSize = min(w, h) * 0.78f
+                        val lionSize = min(w, h) * 0.80f
                         val cx = w / 2f
-                        val cy = h * 0.55f
+                        val cy = h * 0.52f
                         fun d(px: Float, py: Float): Float {
                             val dx = offset.x - px
                             val dy = offset.y - py
                             return sqrt(dx * dx + dy * dy)
                         }
-                        val zone = when {
-                            d(cx, cy - 0.20f * lionSize) < 0.26f * lionSize -> Reaction.HEAD
-                            d(cx, cy + 0.20f * lionSize) < 0.22f * lionSize -> Reaction.BELLY
-                            d(cx - 0.11f * lionSize, cy + 0.375f * lionSize) < 0.09f * lionSize ||
-                                d(cx + 0.11f * lionSize, cy + 0.375f * lionSize) < 0.09f * lionSize -> Reaction.PAW
-                            d(cx + 0.40f * lionSize, cy - 0.05f * lionSize) < 0.11f * lionSize -> Reaction.TAIL
-                            offset.x in (cx - 0.34f * lionSize)..(cx + 0.50f * lionSize) &&
-                                offset.y in (cy - 0.52f * lionSize)..(cy + 0.44f * lionSize) -> Reaction.GENERIC
-                            else -> null
+                        val inLion = offset.x in (cx - 0.32f * lionSize)..(cx + 0.42f * lionSize) &&
+                            offset.y in (cy - 0.52f * lionSize)..(cy + 0.50f * lionSize)
+                        if (!inLion) return@detectTapGestures
+                        if (sleeping) {
+                            toggleSleep()
+                            return@detectTapGestures
                         }
-                        if (zone != null) onLionTapped(zone)
+                        val zone = when {
+                            d(cx, cy - 0.28f * lionSize) < 0.24f * lionSize -> Reaction.HEAD
+                            d(cx, cy + 0.05f * lionSize) < 0.20f * lionSize -> Reaction.BELLY
+                            d(cx - 0.17f * lionSize, cy + 0.16f * lionSize) < 0.09f * lionSize ||
+                                d(cx + 0.17f * lionSize, cy + 0.16f * lionSize) < 0.09f * lionSize -> Reaction.PAW
+                            d(cx + 0.33f * lionSize, cy + 0.02f * lionSize) < 0.11f * lionSize -> Reaction.TAIL
+                            else -> Reaction.GENERIC
+                        }
+                        onLionTapped(zone)
                     }
                 }
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
-                drawScene()
-                val lionSize = min(size.width, size.height) * 0.78f
-                drawLion(
-                    center = Offset(size.width / 2f, size.height * 0.55f),
+                drawLuxuryRoom()
+                val lionSize = min(size.width, size.height) * 0.80f
+                drawSheruBhai(
+                    center = Offset(size.width / 2f, size.height * 0.52f),
                     size = lionSize,
                     mouthOpen = mouthOpen,
-                    blink = blink,
                     headTiltDeg = headTilt,
                     bellyScale = bellyScale,
                     pawWaveDeg = pawWave,
                     tailSwishDeg = tailSwish,
-                    bounce = bounce
+                    bounce = bounce,
+                    armsUp = if (raining) 1f else 0f,
+                    eating = if (eating) (bites / 3f) else 0f
+                )
+                if (raining) {
+                    bills.forEach { bill ->
+                        val y = ((bill.phase + rainTick * bill.speed) % 1.2f) - 0.1f
+                        drawCashBill(
+                            Offset(bill.x * size.width, y * size.height),
+                            size.width * 0.15f,
+                            bill.rot
+                        )
+                    }
+                }
+                if (sleeping) {
+                    drawRect(Color(0xFF0D1B3E).copy(alpha = 0.45f))
+                }
+            }
+            // Speech bubble with what Sheru Bhai just said or did.
+            if (status.isNotBlank()) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 10.dp, start = 12.dp, end = 12.dp)
+                        .background(Color.White.copy(alpha = 0.95f), RoundedCornerShape(16.dp))
+                        .padding(horizontal = 14.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        text = status,
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+            }
+            if (sleeping) {
+                Text(
+                    text = "Zzz",
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 8.dp, end = 16.dp)
+                        .alpha(zzzAlpha),
+                    fontSize = 30.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
                 )
             }
         }
 
-        Text(
-            text = status,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 6.dp),
-            textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.bodyLarge
-        )
+        Spacer(modifier = Modifier.height(10.dp))
 
-        // Microphone (talk-back) + Roar.
+        // Action bar, Talking Tom style: Food, Money, Roar, Sleep, Shop.
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            actions.forEach { action ->
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Button(
+                        onClick = action.onClick,
+                        modifier = Modifier.size(56.dp),
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFFFFD54F),
+                            contentColor = Color(0xFF4E342E)
+                        )
+                    ) {
+                        Icon(
+                            imageVector = action.icon,
+                            contentDescription = action.label,
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
+                    Text(
+                        text = action.label,
+                        fontSize = 11.sp,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // Microphone (talk-back): tap, talk, tap again — he repeats you.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center
         ) {
             Button(
                 onClick = ::onMicClick,
                 modifier = Modifier.size(76.dp),
                 shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (isRecording) Color(0xFFE53935)
-                    else MaterialTheme.colorScheme.primary
+                    containerColor = if (isRecording) Color(0xFFE53935) else Color(0xFFFFD54F),
+                    contentColor = Color(0xFF4E342E)
                 )
             ) {
                 Icon(
                     imageVector = if (isRecording) Icons.Filled.Stop else Icons.Filled.Mic,
-                    contentDescription = if (isRecording) "Stop recording" else "Talk to Leo",
+                    contentDescription = if (isRecording) "Stop recording" else "Talk to Sheru Bhai",
                     modifier = Modifier.size(34.dp)
                 )
-            }
-            Spacer(modifier = Modifier.width(24.dp))
-            OutlinedButton(
-                onClick = ::roar,
-                modifier = Modifier.height(56.dp)
-            ) {
-                Icon(Icons.Filled.VolumeUp, contentDescription = "Roar")
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Roar!")
             }
         }
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Type something for Leo to read out loud.
+        // Type something for Sheru Bhai to read out loud.
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
@@ -387,20 +648,20 @@ fun TalkingScreen() {
                 value = typedText,
                 onValueChange = { typedText = it },
                 modifier = Modifier.weight(1f),
-                placeholder = { Text("Type something for Leo to say…") },
+                placeholder = { Text("Type something for Sheru Bhai to say…") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = { sayTypedText() })
             )
             Spacer(modifier = Modifier.width(8.dp))
             IconButton(onClick = ::sayTypedText) {
-                Icon(Icons.Filled.Send, contentDescription = "Leo, say it!")
+                Icon(Icons.Filled.Send, contentDescription = "Sheru Bhai, say it!")
             }
         }
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        // One-tap phrases.
+        // One-tap Sheru Bhai lines.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -410,7 +671,7 @@ fun TalkingScreen() {
             QuickPhrases.forEach { phrase ->
                 OutlinedButton(onClick = {
                     status = "$lionName says: \"$phrase\""
-                    if (phrase == "Roar!") roar() else say(phrase, pitch = 1.5f)
+                    say(phrase, pitch = 1.5f)
                 }) {
                     Text(phrase)
                 }
@@ -445,6 +706,45 @@ fun TalkingScreen() {
             dismissButton = {
                 TextButton(onClick = { showRename = false }) {
                     Text("Cancel")
+                }
+            }
+        )
+    }
+
+    // Sheru Bhai Store.
+    if (showShop) {
+        AlertDialog(
+            onDismissRequest = { showShop = false },
+            title = { Text("Sheru Bhai Store") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SHOP_ITEMS.forEach { item ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(item.name, fontWeight = FontWeight.Bold)
+                                Text(item.blurb, style = MaterialTheme.typography.bodySmall)
+                                Text(
+                                    "${item.price} coins",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            Button(
+                                onClick = { buy(item) },
+                                enabled = item.name !in owned
+                            ) {
+                                Text(if (item.name in owned) "Owned" else "Buy")
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showShop = false }) {
+                    Text("Close")
                 }
             }
         )

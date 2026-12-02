@@ -6,13 +6,28 @@ and reacts when you poke his head, belly, paw or tail.
 
 ## Features
 
-- **Talk-back:** tap the microphone, say something, tap again — Leo repeats
-  it back at a high pitch while his mouth moves.
-- **Read my text:** type anything and Leo reads it out loud in a funny voice.
-- **Touchable Leo:** tap his head (giggle), belly (laugh), paw (high five),
-  tail (swish) or anywhere else (happy bounce). He blinks, breathes and
-  wags his tail on his own too.
-- **Roar button** and one-tap phrase chips ("Hello!", "Roar!", "I love you!"…).
+- **Talking Tom-style design:** Sheru Bhai stands in his gold mansion
+  (chandelier, red carpet, cash table, supercar in the window), with a
+  level badge, XP bar and coins counter on top and a round action bar
+  below — just like Talking Tom.
+- **The real Sheru Bhai look:** standing white lion in a white suit with
+  a gold chain, gold tie and black sunglasses.
+- **Talk-back:** tap the microphone, say something, tap again — Sheru
+  Bhai repeats it back at a high pitch while his mouth moves.
+- **Read my text:** type anything and Sheru Bhai reads it out loud in a
+  funny voice.
+- **Touchable Sheru Bhai:** tap his head (giggle), belly (laugh), paw
+  (high five), tail (swish) or anywhere else (happy bounce).
+- **Money rain:** his signature move — he throws his arms up and cash
+  rains down while he shouts "Billion trillion dollars!" (+50 coins).
+- **Food, Roar, Sleep, Shop:** feed him a burger, hear a real roar, put
+  him to sleep (tap him to wake him), and spend coins in the Sheru Bhai
+  Store (Gold Chain, Diamond Shades, Red Supercar).
+- **Real sound effects:** cha-ching coins, cash rustle, a deep roar,
+  giggles, munching, snores and level-up fanfares — all synthesized in
+  the app, no audio files needed.
+- **Levels and coins:** every interaction earns XP; coins and XP are
+  saved on the phone.
 - **Rename him:** tap the pencil next to his name. The name is saved on
   the phone.
 
