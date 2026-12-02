@@ -159,6 +159,10 @@ fun Sheru3DView(
         }
         val ok = try {
             val asset = assetLoader.createAsset(ByteBuffer.wrap(bytes))
+            if (asset == null) {
+                reportLoad(false)
+                return@LaunchedEffect
+            }
             resourceLoader.loadResources(asset)
             // Centre the lion at the origin and scale his longest side
             // to exactly 1 metre, so the camera framing below always fits.
