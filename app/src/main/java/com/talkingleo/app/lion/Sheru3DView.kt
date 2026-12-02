@@ -330,9 +330,12 @@ fun Sheru3DView(
                     view.camera = camera
                     holder.camera = camera
                     holder.cameraEntity = camEntity
-                    // Three strong directional lights — a bright key, a
-                    // cool fill, and a rim from behind so his outline
-                    // stands out against the mansion.
+                    // Six directional lights, from all sides, so no part
+                    // of him is ever black: the old 3-light setup left
+                    // his back and the top of his mane in the dark (only
+                    // the weak rim light reached them). Key and fill light
+                    // the front, two strong lights light the back, one
+                    // lights the crown of the mane, one fills from below.
                     val lights = mutableListOf<Int>()
                     fun addLight(
                         r: Float, g: Float, b: Float,
@@ -349,7 +352,10 @@ fun Sheru3DView(
                     }
                     addLight(1.0f, 0.95f, 0.85f, 60000f, 0.4f, -1.0f, -0.6f)
                     addLight(0.85f, 0.9f, 1.0f, 30000f, -0.6f, -0.4f, -0.8f)
-                    addLight(1.0f, 0.9f, 0.7f, 20000f, 0.2f, 0.5f, 1.0f)
+                    addLight(1.0f, 0.9f, 0.7f, 40000f, 0.2f, 0.5f, 1.0f)
+                    addLight(1.0f, 0.9f, 0.8f, 40000f, -0.5f, 0.3f, 1.0f)
+                    addLight(1.0f, 0.95f, 0.9f, 30000f, 0.1f, -1.0f, 0.3f)
+                    addLight(0.9f, 0.95f, 1.0f, 20000f, 0.0f, 0.6f, -1.0f)
                     holder.lightEntities = lights
                     holder.engine = engine
                     holder.renderer = renderer

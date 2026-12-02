@@ -18,9 +18,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,33 +34,28 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AttachMoney
 import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.Book
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Campaign
-import androidx.compose.material.icons.filled.CardGiftcard
-import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.ChatBubble
 import androidx.compose.material.icons.filled.EmojiEmotions
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Restaurant
-import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -84,7 +79,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -104,14 +98,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private enum class Reaction { HEAD, BELLY, PAW, TAIL, GENERIC, NONE }
-
-private val QuickPhrases = listOf(
-    "Billion trillion dollars!",
-    "Paisa hi paisa!",
-    "Sheru Bhai is here!",
-    "I am the boss!",
-    "Chai peelo, tension mat lo!"
-)
 
 private val SheruJokes = listOf(
     "Why did the lion bring a ladder to the party? He heard the drinks were on the house — and Sheru Bhai likes to be on top!",
@@ -187,9 +173,6 @@ fun TalkingScreen() {
             soundEffects.release()
         }
     }
-
-    val level = totalXp / 100 + 1
-    val xpProgress = (totalXp % 100) / 100f
 
     fun saveCoins() = prefs.edit().putInt("sheru_coins", coins).apply()
     fun saveXp() = prefs.edit().putInt("sheru_xp", totalXp).apply()
@@ -487,6 +470,23 @@ fun TalkingScreen() {
         HomeAction(if (sleeping) "Wake" else "Sleep", Icons.Filled.Bedtime, ::toggleSleep)
     )
 
+    // Bottom navigation: Home is this screen; the other tabs are coming
+    // soon and just say so for now.
+    val navItems = listOf(
+        HomeAction("Home", Icons.Filled.Home) {},
+        HomeAction("Calendar", Icons.Filled.CalendarMonth) {},
+        HomeAction("Book", Icons.Filled.Book) {},
+        HomeAction("Chat", Icons.Filled.ChatBubble) {}
+    )
+    fun onNavClick(label: String) {
+        status = when (label) {
+            "Calendar" -> "Calendar and daily reward coming soon!"
+            "Book" -> "Stories coming soon!"
+            "Chat" -> "Chat coming soon!"
+            else -> status
+        }
+    }
+
     // Full-screen mansion: the 3D lion (or the 2D drawing) fills the whole
     // screen, and every control floats on top of him.
     Box(
@@ -598,8 +598,7 @@ fun TalkingScreen() {
             }
         }
 
-        // Dark scrim at the top so the level, name and coins read over
-        // the bright mansion.
+        // Dark scrim at the top so the coins read over the bright mansion.
         Box(
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -619,41 +618,12 @@ fun TalkingScreen() {
                 .statusBarsPadding()
                 .padding(start = 12.dp, end = 12.dp, top = 8.dp)
         ) {
+            // Top bar: coins only, on the right.
             Row(
                 modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(46.dp)
-                        .background(Color(0xFFFFD54F), CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "Lv $level",
-                        color = Color(0xFF4E342E),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Spacer(modifier = Modifier.width(8.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Talking $lionName",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
-                    LinearProgressIndicator(
-                        progress = { xpProgress },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp),
-                        color = Color(0xFFFFD54F),
-                        trackColor = Color.White.copy(alpha = 0.4f)
-                    )
-                }
-                Spacer(modifier = Modifier.width(8.dp))
                 Row(
                     modifier = Modifier
                         .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(20.dp))
@@ -670,27 +640,6 @@ fun TalkingScreen() {
                     }
                     Spacer(modifier = Modifier.width(6.dp))
                     Text("$coins", fontWeight = FontWeight.Bold, color = Color.White)
-                }
-                if (model3DLoaded) {
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Box(
-                        modifier = Modifier
-                            .background(Color(0xFFFFD54F), RoundedCornerShape(12.dp))
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("3D", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF4E342E))
-                    }
-                }
-                IconButton(onClick = {
-                    renameText = lionName
-                    showRename = true
-                }) {
-                    Icon(
-                        Icons.Filled.Edit,
-                        contentDescription = "Rename Sheru Bhai",
-                        tint = Color.White
-                    )
                 }
             }
 
@@ -803,29 +752,6 @@ fun TalkingScreen() {
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Daily reward: +100 coins, once a day.
-            OutlinedButton(
-                onClick = ::claimDaily,
-                colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = Color(0xFFFFD54F),
-                    containerColor = Color.Black.copy(alpha = 0.45f)
-                )
-            ) {
-                Icon(
-                    Icons.Filled.CardGiftcard,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = if (lastDaily == LocalDate.now().toString()) "Daily reward claimed" else "Claim daily reward +100",
-                    fontSize = 12.sp,
-                    color = Color.White
-                )
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
             // Microphone (talk-back): tap, talk, tap again — he repeats you.
             Button(
                 onClick = ::onMicClick,
@@ -845,69 +771,38 @@ fun TalkingScreen() {
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Type something for Sheru Bhai to read out loud.
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                OutlinedTextField(
-                    value = typedText,
-                    onValueChange = { typedText = it },
-                    modifier = Modifier.weight(1f),
-                    placeholder = { Text("Type something for Sheru Bhai to say…") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                    keyboardActions = KeyboardActions(onSend = { sayTypedText() }),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = Color.White.copy(alpha = 0.92f),
-                        unfocusedContainerColor = Color.White.copy(alpha = 0.92f),
-                        focusedTextColor = Color(0xFF212121),
-                        unfocusedTextColor = Color(0xFF212121)
-                    )
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                IconButton(onClick = ::sayTypedText) {
-                    Icon(
-                        Icons.Filled.Send,
-                        contentDescription = "Sheru Bhai, say it!",
-                        tint = Color(0xFFFFD54F)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // One-tap Sheru Bhai lines.
+            // Bottom navigation, like the reference: Home, Calendar,
+            // Book, Chat. Home is this screen; the other tabs are coming
+            // soon and just say so for now.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    .background(Color.White.copy(alpha = 0.92f), RoundedCornerShape(28.dp))
+                    .padding(horizontal = 6.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                QuickPhrases.forEach { phrase ->
-                    OutlinedButton(
-                        onClick = {
-                            status = "$lionName says: \"$phrase\""
-                            say(phrase, pitch = 1.5f)
-                        },
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = Color.White,
-                            containerColor = Color.Black.copy(alpha = 0.45f)
-                        )
+                navItems.forEach { item ->
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable { onNavClick(item.label) }
                     ) {
-                        Text(phrase)
+                        Icon(
+                            imageVector = item.icon,
+                            contentDescription = item.label,
+                            modifier = Modifier.size(24.dp),
+                            tint = if (item.label == "Home") Color(0xFFB8860B) else Color(0xFF616161)
+                        )
+                        Text(
+                            text = item.label,
+                            fontSize = 10.sp,
+                            color = if (item.label == "Home") Color(0xFFB8860B) else Color(0xFF616161)
+                        )
                     }
                 }
             }
-
-            // Credit for the 3D model — its CC-BY licence requires it.
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = "3D model: Ali Haider Kzm · CC-BY",
-                color = Color.White.copy(alpha = 0.65f),
-                fontSize = 10.sp,
-                modifier = Modifier.align(Alignment.CenterHorizontally)
-            )
         }
     }
 

@@ -105,3 +105,27 @@ The first 3D version had three problems, all fixed here:
   (Food, Money, Roar, Dance, Joke, Sleep), and the Shop is gone — its
   items could never show on the 3D model. Dance spins him 360°, Joke
   makes him tell a Hinglish joke, and the gift button is a daily reward.
+
+## v3.1 cleanup (2026-12-02)
+
+- **Black back fixed:** the lion's back and the top of his mane rendered
+  black. The texture and the normals were checked and are fine — the
+  cause was the lighting: only the weak rim light reached his back.
+  The 3D view now has six directional lights (key, fill, two strong
+  back lights, a top light for the mane crown, a low front fill), so
+  he is lit from every side. His front is brighter and more even too.
+- **Cleaner screen:** the level badge, the "Talking Sheru Bhai" title,
+  the XP bar, the gold 3D badge and the rename pencil are gone. The top
+  bar now shows only the coins pill, on the right.
+- **Daily reward, type-to-say and phrase chips hidden for now:** the
+  daily-reward button, the text field with its send button, and the
+  one-tap phrase chips are removed from the screen. Their code is still
+  in TalkingScreen.kt (claimDaily, sayTypedText, typedText) so they can
+  come back — the daily reward as a pop-up and type-to-say as a button.
+- **Bottom navigation:** a white floating nav bar at the bottom with
+  Home, Calendar, Book and Chat, like the reference. Home is this
+  screen; the other three tabs say "coming soon" for now.
+- **Credit:** the on-screen "3D model: Ali Haider Kzm · CC-BY" line is
+  removed. The credit stays here in the README — the model's CC-BY
+  licence still needs the author credited wherever the app is
+  published (for example in the store listing).
