@@ -1,0 +1,32 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Leo's mane -->
+    <path
+        android:fillColor="#B85C1E"
+        android:pathData="M54,14 a40,40 0 1,0 0.1,0 Z" />
+    <!-- Ears peeking out of the mane -->
+    <path
+        android:fillColor="#B85C1E"
+        android:pathData="M27,23 a8,8 0 1,0 0.1,0 Z" />
+    <path
+        android:fillColor="#B85C1E"
+        android:pathData="M81,23 a8,8 0 1,0 0.1,0 Z" />
+    <!-- Face -->
+    <path
+        android:fillColor="#F2C078"
+        android:pathData="M54,28 a26,26 0 1,0 0.1,0 Z" />
+    <!-- Eyes -->
+    <path
+        android:fillColor="#4E342E"
+        android:pathData="M44,48 a3.5,3.5 0 1,0 0.1,0 Z" />
+    <path
+        android:fillColor="#4E342E"
+        android:pathData="M64,48 a3.5,3.5 0 1,0 0.1,0 Z" />
+    <!-- Nose -->
+    <path
+        android:fillColor="#8D5A2B"
+        android:pathData="M48,60 L60,60 L54,68 Z" />
+</vector>
