@@ -57,8 +57,19 @@ next to the coins; if not, the 2D lion is shown and everything still
 works. The app plays the model's animations by name when they exist:
 Idle, Talk, Roar, Wave, Dance. The .glb is a binary file, so it is not
 in the GitHub repo — add it to your cloned project yourself, or get it
-in the zip. The sheru.glb in the zip has the suit recoloured from dark
-navy to cream/white, to match the reference look.
+in the zip.
+
+The sheru.glb in the zip is the Sketchfab model "Sheru Bhai – 3D
+Character Model" by Ali Haider Kzm
+(https://sketchfab.com/3d-models/sheru-bhai-3d-character-model-211bd82efed54db8b598dd1f9274e81a),
+used under its CC Attribution 4.0 licence — the app shows a credit line
+for the author at the bottom of the screen, and that credit must stay
+there (or in the store listing) wherever the app is published. The
+model was slimmed from 1,401,228 triangles to 107,004 so it runs
+smoothly on a phone, and rotated so the lion faces the camera. It has
+a real 2K texture, so it looks sharp. It has no animations and no
+skeleton yet — to make him dance, rig it first (Mixamo or Mesh2Motion),
+then the Dance button plays the real dance.
 
 ## Run it
 

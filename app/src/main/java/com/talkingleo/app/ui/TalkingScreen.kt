@@ -899,6 +899,15 @@ fun TalkingScreen() {
                     }
                 }
             }
+
+            // Credit for the 3D model — its CC-BY licence requires it.
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = "3D model: Ali Haider Kzm · CC-BY",
+                color = Color.White.copy(alpha = 0.65f),
+                fontSize = 10.sp,
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+            )
         }
     }
 
