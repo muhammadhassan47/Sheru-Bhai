@@ -85,7 +85,6 @@ import com.talkingleo.app.audio.TtsManager
 import com.talkingleo.app.audio.VoiceRecorder
 import com.talkingleo.app.lion.Sheru3DView
 import com.talkingleo.app.lion.drawCashBill
-import com.talkingleo.app.lion.drawSheruBhai
 import java.time.LocalDate
 import kotlin.math.min
 import kotlin.math.sqrt
@@ -216,8 +215,9 @@ fun TalkingScreen() {
     var lastJoke by remember { mutableIntStateOf(-1) }
     // Which bottom tab is showing: Home (the lion), Cars, Houses, Chat.
     var currentTab by remember { mutableStateOf("Home") }
-    // 3D lion: switches on automatically once a sheru.glb file is in
-    // app/src/main/assets. Until then the 2D drawing is shown.
+    // 3D lion: shows once a sheru.glb file is in app/src/main/assets.
+    // There is no 2D cartoon fallback anymore — the user does not want
+    // to see the cartoon lion at all.
     val has3DModel = remember {
         try {
             context.assets.open("sheru.glb").close()
@@ -543,7 +543,7 @@ fun TalkingScreen() {
         currentTab = label
     }
 
-    // Full-screen mansion: the 3D lion (or the 2D drawing) fills the whole
+    // Full-screen mansion: the 3D lion fills the whole
     // screen, and every control floats on top of him.
     Box(
         modifier = Modifier
@@ -606,24 +606,9 @@ fun TalkingScreen() {
             contentScale = ContentScale.Crop
         )
 
-        // Sheru Bhai, big in the middle of the mansion.
-        if (!model3DLoaded) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val lionSize = min(size.width, size.height) * 0.80f
-                drawSheruBhai(
-                    center = Offset(size.width / 2f, size.height * 0.52f),
-                    size = lionSize,
-                    mouthOpen = mouthOpen,
-                    headTiltDeg = headTilt,
-                    bellyScale = bellyScale,
-                    pawWaveDeg = pawWave,
-                    tailSwishDeg = tailSwish,
-                    bounce = bounce,
-                    armsUp = if (raining) 1f else 0f,
-                    eating = if (eating) (bites / 3f) else 0f
-                )
-            }
-        }
+        // Sheru Bhai, big in the middle of the mansion — 3D only.
+        // There is no 2D cartoon fallback: if the .glb is missing or
+        // fails to load, the mansion just shows empty until it is fixed.
         // The 3D lion, when his .glb file is in the app — transparent,
         // so the mansion stays visible behind him.
         if (has3DModel) {
