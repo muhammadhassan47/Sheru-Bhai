@@ -99,17 +99,30 @@ fun Sheru3DView(
     var surfaceReady by remember { mutableStateOf(false) }
 
     // Load sheru.glb from assets once the Filament view exists.
+    // Filament's JNI layer is NOT thread-safe: every Filament call must
+    // run on the main thread. Only the file read runs on IO; loadModelGlb
+    // and transformToUnitCube run back on Main (this effect's dispatcher).
+    // Loading the model on Dispatchers.IO is the documented native-crash
+    // pattern (libfilament-jni.so) — and a native crash cannot be caught
+    // by try/catch, which is why the earlier hardening alone may not stop it.
     LaunchedEffect(modelViewer) {
         val viewer = modelViewer ?: return@LaunchedEffect
-        val loaded = withContext(Dispatchers.IO) {
-            try {
-                val bytes = context.assets.open("sheru.glb").use { it.readBytes() }
+        val bytes = try {
+            withContext(Dispatchers.IO) {
+                context.assets.open("sheru.glb").use { it.readBytes() }
+            }
+        } catch (_: Exception) {
+            null
+        }
+        if (!alive) return@LaunchedEffect
+        val loaded = try {
+            if (bytes == null) false else {
                 viewer.loadModelGlb(ByteBuffer.wrap(bytes))
                 viewer.transformToUnitCube()
                 true
-            } catch (_: Exception) {
-                false
             }
+        } catch (_: Exception) {
+            false
         }
         if (!alive) return@LaunchedEffect
         if (loaded) {
