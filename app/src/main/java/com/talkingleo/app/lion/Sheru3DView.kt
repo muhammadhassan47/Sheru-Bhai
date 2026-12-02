@@ -356,8 +356,8 @@ fun Sheru3DView(
                         scene.addEntity(e)
                         lights.add(e)
                     }
-                    addLight(1.0f, 0.95f, 0.85f, 60000f, 0.4f, -1.0f, -0.6f)
-                    addLight(0.85f, 0.9f, 1.0f, 30000f, -0.6f, -0.4f, -0.8f)
+                    addLight(1.0f, 0.95f, 0.85f, 250000f, 0.4f, -1.0f, -0.6f)
+                    addLight(0.85f, 0.9f, 1.0f, 125000f, -0.6f, -0.4f, -0.8f)
                     addLight(1.0f, 0.9f, 0.7f, 100000f, 0.2f, 0.5f, 1.0f)
                     addLight(1.0f, 0.9f, 0.8f, 100000f, -0.5f, 0.3f, 1.0f)
                     addLight(1.0f, 0.9f, 0.75f, 80000f, 0.0f, 0.15f, 1.0f)
