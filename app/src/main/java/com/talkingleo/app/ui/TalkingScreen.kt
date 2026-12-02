@@ -80,6 +80,7 @@ import androidx.core.content.ContextCompat
 import com.talkingleo.app.audio.SoundEffects
 import com.talkingleo.app.audio.TtsManager
 import com.talkingleo.app.audio.VoiceRecorder
+import com.talkingleo.app.lion.Sheru3DView
 import com.talkingleo.app.lion.drawCashBill
 import com.talkingleo.app.lion.drawLuxuryRoom
 import com.talkingleo.app.lion.drawSheruBhai
@@ -142,6 +143,19 @@ fun TalkingScreen() {
                 .split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
         )
     }
+    // 3D lion: switches on automatically once a sheru.glb file is in
+    // app/src/main/assets. Until then the 2D drawing is shown.
+    val has3DModel = remember {
+        try {
+            context.assets.open("sheru.glb").close()
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+    var model3DLoaded by remember { mutableStateOf(false) }
+    var actionName by remember { mutableStateOf("") }
+    var actionKey by remember { mutableIntStateOf(0) }
 
     val ttsManager = remember {
         TtsManager(context).also { it.onSpeakingChanged = { speaking -> isTalking = speaking } }
@@ -267,6 +281,8 @@ fun TalkingScreen() {
             Reaction.PAW -> {
                 status = "$lionName gives you a high five!"
                 soundEffects.playPop()
+                actionName = "Wave"
+                actionKey++
                 say("High five, beta! Sheru Bhai likes you!", pitch = 1.5f)
             }
             Reaction.TAIL -> {
@@ -277,6 +293,8 @@ fun TalkingScreen() {
             Reaction.GENERIC -> {
                 status = "$lionName is happy to see you!"
                 soundEffects.playPop()
+                actionName = "Wave"
+                actionKey++
                 say("Hehe! Sheru Bhai is here!", pitch = 1.6f)
             }
             Reaction.NONE -> Unit
@@ -337,6 +355,8 @@ fun TalkingScreen() {
         roaring = true
         status = "$lionName ROARS!"
         soundEffects.playRoar()
+        actionName = "Roar"
+        actionKey++
         addXp(10)
         scope.launch {
             delay(1200)
@@ -368,6 +388,8 @@ fun TalkingScreen() {
         raining = true
         rainTick = 0
         soundEffects.playCashRain()
+        actionName = "Dance"
+        actionKey++
         coins += 50
         saveCoins()
         addXp(15)
@@ -472,6 +494,17 @@ fun TalkingScreen() {
                 Spacer(modifier = Modifier.width(6.dp))
                 Text("$coins", fontWeight = FontWeight.Bold)
             }
+            if (model3DLoaded) {
+                Spacer(modifier = Modifier.width(6.dp))
+                Box(
+                    modifier = Modifier
+                        .background(Color(0xFFFFD54F), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("3D", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF4E342E))
+                }
+            }
             IconButton(onClick = {
                 renameText = lionName
                 showRename = true
@@ -509,6 +542,12 @@ fun TalkingScreen() {
                             toggleSleep()
                             return@detectTapGestures
                         }
+                        if (model3DLoaded) {
+                            // A 3D model has no per-part tap zones: any tap
+                            // on him is a happy wave.
+                            onLionTapped(Reaction.GENERIC)
+                            return@detectTapGestures
+                        }
                         val zone = when {
                             d(cx, cy - 0.28f * lionSize) < 0.24f * lionSize -> Reaction.HEAD
                             d(cx, cy + 0.05f * lionSize) < 0.20f * lionSize -> Reaction.BELLY
@@ -523,19 +562,34 @@ fun TalkingScreen() {
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 drawLuxuryRoom()
-                val lionSize = min(size.width, size.height) * 0.80f
-                drawSheruBhai(
-                    center = Offset(size.width / 2f, size.height * 0.52f),
-                    size = lionSize,
-                    mouthOpen = mouthOpen,
-                    headTiltDeg = headTilt,
-                    bellyScale = bellyScale,
-                    pawWaveDeg = pawWave,
-                    tailSwishDeg = tailSwish,
-                    bounce = bounce,
-                    armsUp = if (raining) 1f else 0f,
-                    eating = if (eating) (bites / 3f) else 0f
+                if (!model3DLoaded) {
+                    val lionSize = min(size.width, size.height) * 0.80f
+                    drawSheruBhai(
+                        center = Offset(size.width / 2f, size.height * 0.52f),
+                        size = lionSize,
+                        mouthOpen = mouthOpen,
+                        headTiltDeg = headTilt,
+                        bellyScale = bellyScale,
+                        pawWaveDeg = pawWave,
+                        tailSwishDeg = tailSwish,
+                        bounce = bounce,
+                        armsUp = if (raining) 1f else 0f,
+                        eating = if (eating) (bites / 3f) else 0f
+                    )
+                }
+            }
+            // The 3D lion, when his .glb file is in the app — transparent,
+            // so the mansion room stays visible behind him.
+            if (has3DModel) {
+                Sheru3DView(
+                    modifier = Modifier.fillMaxSize(),
+                    isTalking = isTalking,
+                    actionName = actionName,
+                    actionKey = actionKey,
+                    onModelAvailable = { model3DLoaded = it }
                 )
+            }
+            Canvas(modifier = Modifier.fillMaxSize()) {
                 if (raining) {
                     bills.forEach { bill ->
                         val y = ((bill.phase + rainTick * bill.speed) % 1.2f) - 0.1f

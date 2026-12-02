@@ -64,6 +64,12 @@ dependencies {
     // Provides Theme.Material3.DayNight.NoActionBar used by themes.xml —
     // the Compose material3 library does NOT include that XML theme.
     implementation("com.google.android.material:material:1.12.0")
+    // 3D lion: Google Filament renders the sheru.glb model (see
+    // app/src/main/assets/README.txt). No model file = the app uses the
+    // 2D drawing instead, so it still runs without it.
+    implementation("com.google.android.filament:filament-android:1.77.3")
+    implementation("com.google.android.filament:gltfio-android:1.77.3")
+    implementation("com.google.android.filament:filament-utils-android:1.77.3")
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

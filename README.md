@@ -40,6 +40,18 @@ and reacts when you poke his head, belly, paw or tail.
 - No ads, no accounts, no network. Only permission: microphone
   (RECORD_AUDIO), needed so Leo can repeat you.
 
+## 3D character (optional)
+
+The app can show a real 3D Sheru Bhai instead of the drawing, using
+Google Filament. Put your model file at
+`app/src/main/assets/sheru.glb` (see the README.txt in that folder).
+If the file is there, the 3D lion appears with a little gold "3D" badge
+next to the coins; if not, the 2D lion is shown and everything still
+works. The app plays the model's animations by name when they exist:
+Idle, Talk, Roar, Wave, Dance. The .glb is a binary file, so it is not
+in the GitHub repo — add it to your cloned project yourself, or get it
+in the zip.
+
 ## Run it
 
 1. Open the **TalkingLeo** folder in Android Studio (the inner folder that
