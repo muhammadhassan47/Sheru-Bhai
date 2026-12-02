@@ -34,15 +34,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Book
-import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.ChatBubble
+import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.Villa
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -63,6 +65,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -108,6 +111,84 @@ private data class Bill(val x: Float, val phase: Float, val rot: Float, val spee
 
 private data class HomeAction(val label: String, val icon: ImageVector, val onClick: () -> Unit)
 
+/** One card in the Cars / Houses gallery: a photo, a name, a Sheru line. */
+private data class GalleryItem(val imageRes: Int, val title: String, val subtitle: String)
+
+private val CarItems = listOf(
+    GalleryItem(R.drawable.sheru_garage, "Sheru's Garage", "Billion trillion dollars' worth of cars, beta!"),
+    GalleryItem(R.drawable.car_gold, "The Golden Phantom", "White and gold, just like Sheru Bhai himself.")
+)
+
+private val HouseItems = listOf(
+    GalleryItem(R.drawable.house_mansion, "Sheru Mansion", "Home sweet home — with a double staircase, of course."),
+    GalleryItem(R.drawable.house_pool, "The Pool Villa", "My weekend house. Yes, just the weekend one.")
+)
+
+/** Bottom navigation tabs: Home is the lion, Cars and Houses are the
+ * galleries, Chat is coming soon. */
+private val NavItems = listOf(
+    HomeAction("Home", Icons.Filled.Home) {},
+    HomeAction("Cars", Icons.Filled.DirectionsCar) {},
+    HomeAction("Houses", Icons.Filled.Villa) {},
+    HomeAction("Chat", Icons.Filled.ChatBubble) {}
+)
+
+/** The gold coins pill, top right. */
+@Composable
+private fun CoinsPill(coins: Int) {
+    Row(
+        modifier = Modifier
+            .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(20.dp))
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(20.dp)
+                .background(Color(0xFFFFD54F), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("$", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF4E342E))
+        }
+        Spacer(modifier = Modifier.width(6.dp))
+        Text("$coins", fontWeight = FontWeight.Bold, color = Color.White)
+    }
+}
+
+/** Bottom navigation bar, like the reference: white floating bar. */
+@Composable
+private fun SheruBottomNav(currentTab: String, onNavClick: (String) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color.White.copy(alpha = 0.92f), RoundedCornerShape(28.dp))
+            .padding(horizontal = 6.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        NavItems.forEach { item ->
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable { onNavClick(item.label) }
+            ) {
+                Icon(
+                    imageVector = item.icon,
+                    contentDescription = item.label,
+                    modifier = Modifier.size(24.dp),
+                    tint = if (item.label == currentTab) Color(0xFFB8860B) else Color(0xFF616161)
+                )
+                Text(
+                    text = item.label,
+                    fontSize = 10.sp,
+                    color = if (item.label == currentTab) Color(0xFFB8860B) else Color(0xFF616161)
+                )
+            }
+        }
+    }
+}
+
 @Composable
 fun TalkingScreen() {
     val context = LocalContext.current
@@ -133,6 +214,8 @@ fun TalkingScreen() {
     var renameText by remember { mutableStateOf("") }
     var lastDaily by remember { mutableStateOf(prefs.getString("sheru_daily", "") ?: "") }
     var lastJoke by remember { mutableIntStateOf(-1) }
+    // Which bottom tab is showing: Home (the lion), Cars, Houses, Chat.
+    var currentTab by remember { mutableStateOf("Home") }
     // 3D lion: switches on automatically once a sheru.glb file is in
     // app/src/main/assets. Until then the 2D drawing is shown.
     val has3DModel = remember {
@@ -454,21 +537,10 @@ fun TalkingScreen() {
         }
     }
 
-    // Bottom navigation: Home is this screen; the other tabs are coming
-    // soon and just say so for now.
-    val navItems = listOf(
-        HomeAction("Home", Icons.Filled.Home) {},
-        HomeAction("Calendar", Icons.Filled.CalendarMonth) {},
-        HomeAction("Book", Icons.Filled.Book) {},
-        HomeAction("Chat", Icons.Filled.ChatBubble) {}
-    )
+    // Bottom navigation: tapping a tab switches the screen. The Cars and
+    // Houses tabs open their galleries; Chat is coming soon.
     fun onNavClick(label: String) {
-        status = when (label) {
-            "Calendar" -> "Calendar and daily reward coming soon!"
-            "Book" -> "Stories coming soon!"
-            "Chat" -> "Chat coming soon!"
-            else -> status
-        }
+        currentTab = label
     }
 
     // Full-screen mansion: the 3D lion (or the 2D drawing) fills the whole
@@ -608,23 +680,7 @@ fun TalkingScreen() {
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier
-                        .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(20.dp))
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(20.dp)
-                            .background(Color(0xFFFFD54F), CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("$", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF4E342E))
-                    }
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("$coins", fontWeight = FontWeight.Bold, color = Color.White)
-                }
+                CoinsPill(coins)
             }
 
             Spacer(modifier = Modifier.height(10.dp))
@@ -718,36 +774,93 @@ fun TalkingScreen() {
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Bottom navigation, like the reference: Home, Calendar,
-            // Book, Chat. Home is this screen; the other tabs are coming
-            // soon and just say so for now.
-            Row(
+            // Bottom navigation: Home, Cars, Houses, Chat.
+            SheruBottomNav(currentTab, ::onNavClick)
+        }
+
+        // Cars, Houses and Chat screens: a full-screen gallery on top of
+        // the home scene. Display only for now — it will be made
+        // interactive later. Taps and horizontal drags are swallowed here
+        // so they never reach the lion's tap/spin gestures underneath.
+        if (currentTab != "Home") {
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color.White.copy(alpha = 0.92f), RoundedCornerShape(28.dp))
-                    .padding(horizontal = 6.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
+                    .fillMaxSize()
+                    .background(Color(0xFF121212))
+                    .pointerInput(Unit) { detectTapGestures { } }
+                    .pointerInput(Unit) { detectHorizontalDragGestures { _, _ -> } }
             ) {
-                navItems.forEach { item ->
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable { onNavClick(item.label) }
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .navigationBarsPadding()
+                        .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = item.icon,
-                            contentDescription = item.label,
-                            modifier = Modifier.size(24.dp),
-                            tint = if (item.label == "Home") Color(0xFFB8860B) else Color(0xFF616161)
-                        )
                         Text(
-                            text = item.label,
-                            fontSize = 10.sp,
-                            color = if (item.label == "Home") Color(0xFFB8860B) else Color(0xFF616161)
+                            text = when (currentTab) {
+                                "Cars" -> "Sheru's Garage"
+                                "Houses" -> "Sheru's Mansions"
+                                else -> "Chat"
+                            },
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
                         )
+                        CoinsPill(coins)
                     }
+                    Spacer(modifier = Modifier.height(12.dp))
+                    if (currentTab == "Chat") {
+                        Box(
+                            modifier = Modifier.weight(1f),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Chat coming soon!",
+                                color = Color.White.copy(alpha = 0.7f),
+                                fontSize = 16.sp
+                            )
+                        }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            val galleryItems = if (currentTab == "Cars") CarItems else HouseItems
+                            items(galleryItems) { item ->
+                                Column {
+                                    Image(
+                                        painter = painterResource(item.imageRes),
+                                        contentDescription = item.title,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(200.dp)
+                                            .clip(RoundedCornerShape(16.dp)),
+                                        contentScale = ContentScale.Crop
+                                    )
+                                    Text(
+                                        text = item.title,
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 16.sp,
+                                        modifier = Modifier.padding(top = 8.dp)
+                                    )
+                                    Text(
+                                        text = item.subtitle,
+                                        color = Color.White.copy(alpha = 0.7f),
+                                        fontSize = 13.sp
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                    SheruBottomNav(currentTab, ::onNavClick)
                 }
             }
         }

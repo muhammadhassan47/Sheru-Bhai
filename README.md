@@ -130,6 +130,25 @@ The first 3D version had three problems, all fixed here:
   roar, dance, tellJoke, toggleSleep) is still in TalkingScreen.kt so
   it can come back later. The bottom now shows just the mic button and
   the navigation bar, and the bottom scrim is slimmer to match.
+
+## v3.2 Cars and Houses (2026-12-02)
+
+- **Bottom navigation is now Home, Cars, Houses, Chat** (Calendar and
+  Book are gone). Tapping a tab switches the screen; the selected tab
+  is gold.
+- **Cars tab — Sheru's Garage:** a scrollable gallery of luxury cars
+  (a garage full of supercars, and a white-and-gold supercar).
+- **Houses tab — Sheru's Mansions:** a scrollable gallery of luxury
+  houses (a grand mansion with a double staircase, and a modern pool
+  villa at sunset). The four photos are generated images in
+  `app/src/main/res/drawable/` (sheru_garage, car_gold, house_mansion,
+  house_pool).
+- **Display only for now:** the galleries just show the photos with a
+  name and a Sheru line each. Tapping a card does nothing yet — making
+  them interactive (open a car, walk into a house) is a later step.
+  Taps and swipes on these screens are swallowed so they never trigger
+  the lion's tap/spin gestures underneath.
+- **Chat tab** shows "Chat coming soon!" for now.
 - **Credit:** the on-screen "3D model: Ali Haider Kzm · CC-BY" line is
   removed. The credit stays here in the README — the model's CC-BY
   licence still needs the author credited wherever the app is
