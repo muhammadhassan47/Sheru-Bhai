@@ -1,6 +1,7 @@
 package com.talkingleo.app.lion
 
 import android.graphics.PixelFormat
+import android.view.SurfaceHolder
 import android.view.SurfaceView
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -20,8 +21,10 @@ import com.google.android.filament.View
 import com.google.android.filament.utils.ModelViewer
 import com.google.android.filament.utils.Utils
 import java.nio.ByteBuffer
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 
 /**
@@ -62,8 +65,9 @@ private fun addLights(viewer: ModelViewer) {
  * Sheru Bhai as a real 3D character, rendered with Google Filament.
  *
  * The model file must be at `app/src/main/assets/sheru.glb`. If the file is
- * missing or cannot be loaded, [onModelAvailable] reports false and the
- * screen keeps showing the 2D drawing instead — the app never breaks.
+ * missing, cannot be loaded, or the 3D view fails in any way,
+ * [onModelAvailable] reports false and the screen keeps showing the 2D
+ * drawing instead — the app never breaks because of 3D.
  *
  * Animations are picked by name when the model has them:
  * - "Idle" loops when he is doing nothing.
@@ -86,6 +90,13 @@ fun Sheru3DView(
     var animNames by remember { mutableStateOf<List<String>>(emptyList()) }
     var activeAnim by remember { mutableStateOf("Idle") }
     var activeAnimStartNanos by remember { mutableLongStateOf(0L) }
+    // True while this view is on screen. Turned off in onDispose BEFORE the
+    // Filament engine is destroyed, so the render loop can never draw with
+    // a destroyed engine.
+    var alive by remember { mutableStateOf(true) }
+    // True once the SurfaceView's surface exists. Filament must not render
+    // before that, or the first frames can crash on some devices.
+    var surfaceReady by remember { mutableStateOf(false) }
 
     // Load sheru.glb from assets once the Filament view exists.
     LaunchedEffect(modelViewer) {
@@ -100,9 +111,14 @@ fun Sheru3DView(
                 false
             }
         }
+        if (!alive) return@LaunchedEffect
         if (loaded) {
-            val names = (0 until (viewer.animator?.animationCount ?: 0)).mapNotNull { i ->
-                viewer.animator?.getAnimationName(i)
+            val names = try {
+                (0 until (viewer.animator?.animationCount ?: 0)).mapNotNull { i ->
+                    viewer.animator?.getAnimationName(i)
+                }
+            } catch (_: Exception) {
+                emptyList()
             }
             animNames = names
             onModelAvailable(true)
@@ -116,37 +132,59 @@ fun Sheru3DView(
         if (actionKey == 0) return@LaunchedEffect
         val viewer = modelViewer ?: return@LaunchedEffect
         val anim = findAnim(animNames, actionName) ?: return@LaunchedEffect
-        activeAnim = anim
-        activeAnimStartNanos = System.nanoTime()
-        val idx = animNames.indexOf(anim)
-        val duration = viewer.animator?.getAnimationDuration(idx)?.coerceAtLeast(0.1f) ?: 1f
-        delay((duration * 1000).toLong())
-        if (activeAnim == anim) activeAnim = "Idle"
+        try {
+            activeAnim = anim
+            activeAnimStartNanos = System.nanoTime()
+            val idx = animNames.indexOf(anim)
+            val duration = viewer.animator?.getAnimationDuration(idx)?.coerceAtLeast(0.1f) ?: 1f
+            delay((duration * 1000).toLong())
+            if (activeAnim == anim) activeAnim = "Idle"
+        } catch (_: Exception) {
+            // Animations are decoration: never crash the app over one.
+        }
     }
 
     // Render loop: pick the animation for this moment and draw the frame.
+    // Stops cleanly when the view goes away, and falls back to the 2D lion
+    // (instead of crashing) if rendering ever fails.
     LaunchedEffect(modelViewer) {
         val viewer = modelViewer ?: return@LaunchedEffect
-        while (true) {
-            withFrameNanos { frameTimeNanos ->
-                val animator = viewer.animator
-                if (animator != null && animator.animationCount > 0) {
-                    val wanted = when {
-                        isTalking && findAnim(animNames, "Talk") != null -> "Talk"
-                        else -> activeAnim
+        var reportedFailure = false
+        while (isActive && alive) {
+            if (!surfaceReady) {
+                delay(50)
+                continue
+            }
+            try {
+                withFrameNanos { frameTimeNanos ->
+                    if (!alive) return@withFrameNanos
+                    val animator = viewer.animator
+                    if (animator != null && animator.animationCount > 0) {
+                        val wanted = when {
+                            isTalking && findAnim(animNames, "Talk") != null -> "Talk"
+                            else -> activeAnim
+                        }
+                        val animName = findAnim(animNames, wanted)
+                            ?: findAnim(animNames, "Idle")
+                        if (animName != null) {
+                            val idx = animNames.indexOf(animName)
+                            val duration = animator.getAnimationDuration(idx).coerceAtLeast(0.1f)
+                            val elapsed =
+                                ((frameTimeNanos - activeAnimStartNanos) / 1_000_000_000f) % duration
+                            animator.applyAnimation(idx, elapsed)
+                            animator.updateBoneMatrices()
+                        }
                     }
-                    val animName = findAnim(animNames, wanted)
-                        ?: findAnim(animNames, "Idle")
-                    if (animName != null) {
-                        val idx = animNames.indexOf(animName)
-                        val duration = animator.getAnimationDuration(idx).coerceAtLeast(0.1f)
-                        val elapsed =
-                            ((frameTimeNanos - activeAnimStartNanos) / 1_000_000_000f) % duration
-                        animator.applyAnimation(idx, elapsed)
-                        animator.updateBoneMatrices()
-                    }
+                    viewer.render(frameTimeNanos)
                 }
-                viewer.render(frameTimeNanos)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (!reportedFailure) {
+                    reportedFailure = true
+                    onModelAvailable(false)
+                }
+                break
             }
         }
     }
@@ -154,23 +192,60 @@ fun Sheru3DView(
     AndroidView(
         modifier = modifier,
         factory = { ctx ->
-            Utils.init()
             SurfaceView(ctx).also { surfaceView ->
                 // Transparent surface: the 2D mansion room drawn behind
                 // this view stays visible around the lion.
                 surfaceView.holder.setFormat(PixelFormat.TRANSLUCENT)
                 surfaceView.setZOrderOnTop(false)
-                val viewer = ModelViewer(surfaceView)
-                viewer.view.blendMode = View.BlendMode.TRANSLUCENT
-                viewer.scene.skybox = null
-                addLights(viewer)
-                modelViewer = viewer
+                surfaceView.holder.addCallback(object : SurfaceHolder.Callback {
+                    override fun surfaceCreated(holder: SurfaceHolder) {
+                        surfaceReady = true
+                    }
+
+                    override fun surfaceChanged(
+                        holder: SurfaceHolder,
+                        format: Int,
+                        width: Int,
+                        height: Int
+                    ) {
+                        surfaceReady = true
+                    }
+
+                    override fun surfaceDestroyed(holder: SurfaceHolder) {
+                        surfaceReady = false
+                    }
+                })
+                try {
+                    Utils.init()
+                    val viewer = ModelViewer(surfaceView)
+                    viewer.view.blendMode = View.BlendMode.TRANSLUCENT
+                    viewer.scene.skybox = null
+                    addLights(viewer)
+                    // Set the viewer after this composition frame, never
+                    // during it: writing state from the factory can crash.
+                    surfaceView.post {
+                        if (alive) {
+                            modelViewer = viewer
+                        } else {
+                            try {
+                                viewer.destroy()
+                            } catch (_: Exception) {
+                            }
+                        }
+                    }
+                } catch (_: Exception) {
+                    // Filament could not start on this device: fall back
+                    // to the 2D lion instead of crashing the app.
+                    surfaceView.post { onModelAvailable(false) }
+                }
             }
         }
     )
 
     DisposableEffect(Unit) {
         onDispose {
+            alive = false
+            surfaceReady = false
             try {
                 modelViewer?.destroy()
             } catch (_: Exception) {
