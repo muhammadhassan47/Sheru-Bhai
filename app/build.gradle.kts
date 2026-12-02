@@ -67,9 +67,11 @@ dependencies {
     // 3D lion: Google Filament renders the sheru.glb model (see
     // app/src/main/assets/README.txt). No model file = the app uses the
     // 2D drawing instead, so it still runs without it.
-    implementation("com.google.android.filament:filament-android:1.77.3")
-    implementation("com.google.android.filament:gltfio-android:1.77.3")
-    implementation("com.google.android.filament:filament-utils-android:1.77.3")
+    // Filament 1.75.0 is the newest version that builds with this project's
+    // compileSdk 35: 1.76.0 and later require compileSdk 37.
+    implementation("com.google.android.filament:filament-android:1.75.0")
+    implementation("com.google.android.filament:gltfio-android:1.75.0")
+    implementation("com.google.android.filament:filament-utils-android:1.75.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
