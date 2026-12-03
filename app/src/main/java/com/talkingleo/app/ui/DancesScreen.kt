@@ -47,6 +47,7 @@ private data class SheruDance(
 
 private val SheruDances = listOf(
     SheruDance("Salsa Dance", "\uD83D\uDD7A", "Sheru Bhai's signature move!", "Salsa"),
+    SheruDance("Hip Hop", "\uD83C\uDFB5", "Sheru Bhai busts a move!", "HipHop"),
     SheruDance("Arguing", "\uD83D\uDDE3\uFE0F", "Sheru Bhai is making his point!", "Argue"),
     SheruDance("Wave Hello", "\uD83D\uDC4B", "A royal wave for the fans.", "Wave"),
     SheruDance("Talk", "\uD83D\uDDE3\uFE0F", "Sheru Bhai has something to say!", "Talk")
