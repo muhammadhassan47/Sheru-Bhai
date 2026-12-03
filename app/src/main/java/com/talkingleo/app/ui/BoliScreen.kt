@@ -20,7 +20,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
@@ -341,41 +343,34 @@ fun BoliScreen(
                 .background(Color.Black.copy(alpha = 0.25f))
         )
 
-        Column(modifier = Modifier.fillMaxSize()) {
-            // Top bar: back + title.
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+        ) {
+            // Top bar: back button on the left, current bid on the right.
+            // The back button is a gold circle (easy to see and tap) and
+            // sits below the status bar, not flush against the top edge.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 8.dp, end = 12.dp, top = 8.dp),
+                    .padding(start = 12.dp, end = 12.dp, top = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = { exitBoli() }) {
+                IconButton(
+                    onClick = { exitBoli() },
+                    modifier = Modifier
+                        .size(48.dp)
+                        .background(Color(0xFFFFD54F), CircleShape)
+                ) {
                     Icon(
                         imageVector = Icons.Filled.ArrowBack,
-                        contentDescription = "Back",
-                        tint = Color.White,
+                        contentDescription = "Back to home",
+                        tint = Color(0xFF4E342E),
                         modifier = Modifier.size(28.dp)
                     )
                 }
-                Text(
-                    text = "BOLI BATTLE",
-                    color = Color.White,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold
-                )
                 Spacer(modifier = Modifier.weight(1f))
-                // Pause / play: freezes the bid battle (and all sound)
-                // mid-round; resuming replays the turn that was cut.
-                if (phase == "battle") {
-                    IconButton(onClick = { isPaused = !isPaused }) {
-                        Icon(
-                            imageVector = if (isPaused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
-                            contentDescription = if (isPaused) "Play" else "Pause",
-                            tint = Color(0xFFFFD54F),
-                            modifier = Modifier.size(30.dp)
-                        )
-                    }
-                }
                 if (currentBid.isNotBlank() && phase != "pick") {
                     Box(
                         modifier = Modifier
@@ -475,6 +470,20 @@ fun BoliScreen(
                         .fillMaxWidth()
                         .weight(1f)
                 ) {
+                    // "BOLI BATTLE" as a big golden backdrop at the top of
+                    // the arena — large, bold, and faint so the
+                    // characters stay the stars of the show.
+                    Text(
+                        text = "BOLI BATTLE",
+                        color = Color(0xFFFFD54F).copy(alpha = 0.25f),
+                        fontSize = 44.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 16.dp)
+                    )
                     Row(modifier = Modifier.fillMaxSize()) {
                         Box(modifier = Modifier.weight(1f)) {
                             Sheru3DView(
@@ -537,6 +546,29 @@ fun BoliScreen(
                                 color = Color.White,
                                 fontSize = 26.sp,
                                 fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                    // Pause / play, big and in the centre of the arena:
+                    // freezes the bid battle (and all sound) mid-round;
+                    // resuming replays the turn that was cut. Hidden
+                    // while the VS badge is showing.
+                    if (phase == "battle" && !showVs) {
+                        IconButton(
+                            onClick = { isPaused = !isPaused },
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .size(68.dp)
+                                .background(
+                                    if (isPaused) Color(0xFF43A047) else Color(0xFFFFD54F),
+                                    CircleShape
+                                )
+                        ) {
+                            Icon(
+                                imageVector = if (isPaused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
+                                contentDescription = if (isPaused) "Play" else "Pause",
+                                tint = if (isPaused) Color.White else Color(0xFF4E342E),
+                                modifier = Modifier.size(36.dp)
                             )
                         }
                     }
