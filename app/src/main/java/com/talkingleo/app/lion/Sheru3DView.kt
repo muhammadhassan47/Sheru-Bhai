@@ -56,10 +56,31 @@ private fun findAnim(names: List<String>, wanted: String): String? {
     }
 }
 
+/**
+ * ONE Filament Engine for the whole app, shared by every 3D view.
+ *
+ * Filament is built around a single Engine: each Engine owns its own
+ * EGL context, job-system threads and GPU state, so two engines at once
+ * (Sheru + opponent on the arena page) exhausts the device and is the
+ * crash that kept killing the arena. Every view still owns its own
+ * Renderer, Scene, View, SwapChain, camera, lights and model — only the
+ * Engine is shared — and it is never destroyed while the app lives, so
+ * no view ever tears down an engine another view is still using.
+ */
+private object SharedFilamentEngine {
+    @Volatile
+    private var engine: Engine? = null
+
+    fun get(): Engine {
+        return engine ?: synchronized(this) {
+            engine ?: Engine.create().also { engine = it }
+        }
+    }
+}
+
 /** Everything Filament owns for one 3D view, so the render loop, the
  *  surface callbacks and the cleanup all see the same objects. */
-private class FilamentHolder {
-    var engine: Engine? = null
+private class FilamentHolder {    var engine: Engine? = null
     var renderer: Renderer? = null
     var scene: Scene? = null
     var view: View? = null
@@ -319,7 +340,10 @@ fun Sheru3DView(
                 try {
                     Utils.init()
                     Gltfio.init()
-                    val engine = Engine.create()
+                    // Shared engine (see SharedFilamentEngine): one engine
+                    // for the whole app, so the arena's two views never
+                    // fight over two EGL contexts.
+                    val engine = SharedFilamentEngine.get()
                     val renderer = engine.createRenderer().apply {
                         clearOptions = Renderer.ClearOptions().apply {
                             clear = true
@@ -465,10 +489,9 @@ fun Sheru3DView(
                 holder.lightEntities.forEach { EntityManager.get().destroy(it) }
             } catch (_: Exception) {
             }
-            try {
-                holder.engine?.destroy()
-            } catch (_: Exception) {
-            }
+            // The Engine itself is shared (SharedFilamentEngine) and is
+            // never destroyed here: another view may still be using it,
+            // and destroying it under a live view is a native crash.
             holder.indirectLight = null
             holder.uiHelper = null
             holder.engine = null

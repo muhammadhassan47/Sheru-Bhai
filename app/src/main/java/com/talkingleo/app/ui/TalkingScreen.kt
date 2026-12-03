@@ -2,6 +2,7 @@ package com.talkingleo.app.ui
 
 import android.Manifest
 import android.content.Context
+import android.media.MediaPlayer
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -40,7 +41,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChatBubble
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Mic
@@ -128,12 +129,12 @@ private val HouseItems = listOf(
 )
 
 /** Bottom navigation tabs: Home is the lion, Cars and Houses are the
- * galleries, Chat is coming soon. */
+ * galleries, Dances is the emote page where Sheru performs dances. */
 private val NavItems = listOf(
     HomeAction("Home", Icons.Filled.Home) {},
     HomeAction("Cars", Icons.Filled.DirectionsCar) {},
     HomeAction("Houses", Icons.Filled.Villa) {},
-    HomeAction("Chat", Icons.Filled.ChatBubble) {}
+    HomeAction("Dances", Icons.Filled.MusicNote) {}
 )
 
 /** The gold coins pill, top right. */
@@ -219,7 +220,7 @@ fun TalkingScreen() {
     var renameText by remember { mutableStateOf("") }
     var lastDaily by remember { mutableStateOf(prefs.getString("sheru_daily", "") ?: "") }
     var lastJoke by remember { mutableIntStateOf(-1) }
-    // Which bottom tab is showing: Home (the lion), Cars, Houses, Chat.
+    // Which bottom tab is showing: Home (the lion), Cars, Houses, Dances.
     var currentTab by remember { mutableStateOf("Home") }
     // 3D lion: shows once a sheru.glb file is in app/src/main/assets.
     // There is no 2D cartoon fallback anymore — the user does not want
@@ -251,12 +252,48 @@ fun TalkingScreen() {
         VoiceRecorder(context).also { it.onPlayingChanged = { playing -> isTalking = playing } }
     }
     val soundEffects = remember { SoundEffects() }
+    // Sheru's own recorded voice (res/raw/sheru_bid.mp3): it plays
+    // whenever Start Talking is tapped, together with the Talk animation.
+    var sheruVoicePlayer by remember { mutableStateOf<MediaPlayer?>(null) }
+
+    fun stopSheruVoice() {
+        try {
+            sheruVoicePlayer?.let {
+                if (it.isPlaying) it.stop()
+                it.release()
+            }
+        } catch (_: Exception) { }
+        sheruVoicePlayer = null
+    }
+
+    fun playSheruVoice() {
+        try {
+            stopSheruVoice()
+            val player = MediaPlayer()
+            val afd = context.resources.openRawResourceFd(R.raw.sheru_bid)
+            player.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+            afd.close()
+            player.setOnCompletionListener {
+                try { player.release() } catch (_: Exception) { }
+                if (sheruVoicePlayer === player) sheruVoicePlayer = null
+            }
+            player.setOnErrorListener { _, _, _ ->
+                try { player.release() } catch (_: Exception) { }
+                if (sheruVoicePlayer === player) sheruVoicePlayer = null
+                true
+            }
+            player.prepare()
+            player.start()
+            sheruVoicePlayer = player
+        } catch (_: Exception) { }
+    }
 
     DisposableEffect(Unit) {
         onDispose {
             ttsManager.shutdown()
             voiceRecorder.release()
             soundEffects.release()
+            stopSheruVoice()
         }
     }
 
@@ -410,6 +447,8 @@ fun TalkingScreen() {
 
     fun toggleTalkingAnim() {
         manualTalking = !manualTalking
+        // Sheru speaks in his own voice whenever Start Talking is tapped.
+        if (manualTalking) playSheruVoice() else stopSheruVoice()
     }
 
     fun beginRecording() {
@@ -561,7 +600,7 @@ fun TalkingScreen() {
     }
 
     // Bottom navigation: tapping a tab switches the screen. The Cars and
-    // Houses tabs open their galleries; Chat is coming soon.
+    // Houses tabs open their galleries; Dances opens the emote page.
     fun onNavClick(label: String) {
         currentTab = label
     }
@@ -851,13 +890,12 @@ fun TalkingScreen() {
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Bottom navigation: Home, Cars, Houses, Chat.
+            // Bottom navigation: Home, Cars, Houses, Dances.
             SheruBottomNav(currentTab, ::onNavClick)
         }
 
-        // Cars, Houses and Chat screens: a full-screen gallery on top of
-        // the home scene. Display only for now — it will be made
-        // interactive later. Taps and horizontal drags are swallowed here
+        // Cars, Houses and Dances screens: a full-screen page on top of
+        // the home scene. Taps and horizontal drags are swallowed here
         // so they never reach the lion's tap/spin gestures underneath.
         if (currentTab != "Home") {
             Box(
@@ -883,7 +921,7 @@ fun TalkingScreen() {
                             text = when (currentTab) {
                                 "Cars" -> "Sheru's Garage"
                                 "Houses" -> "Sheru's Mansions"
-                                else -> "Chat"
+                                else -> "Dances"
                             },
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
@@ -892,16 +930,12 @@ fun TalkingScreen() {
                         CoinsPill(coins)
                     }
                     Spacer(modifier = Modifier.height(12.dp))
-                    if (currentTab == "Chat") {
-                        Box(
-                            modifier = Modifier.weight(1f),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "Chat coming soon!",
-                                color = Color.White.copy(alpha = 0.7f),
-                                fontSize = 16.sp
-                            )
+                    if (currentTab == "Dances") {
+                        // The emote page: Sheru on stage, tap a dance and
+                        // he performs it. It fills the space above the
+                        // bottom nav.
+                        Box(modifier = Modifier.weight(1f)) {
+                            DancesScreen()
                         }
                     } else {
                         LazyColumn(

@@ -2,6 +2,7 @@ package com.talkingleo.app.ui
 
 import android.content.Context
 import android.media.MediaPlayer
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -23,6 +24,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -66,9 +69,7 @@ private data class BoliOpponent(
 
 private val BoliOpponents = listOf(
     BoliOpponent("Tiger", "tiger.glb", "The striped king!", 0.85f),
-    BoliOpponent("Bear", "bear.glb", "Big and strong!", 0.75f),
-    BoliOpponent("Panda", "panda.glb", "Cute but fierce!", 1.1f),
-    BoliOpponent("Gazelle", "gazelle.glb", "Fast and proud!", 1.25f)
+    BoliOpponent("Bear", "bear.glb", "Big and strong!", 0.75f)
 )
 
 /** One spoken bid in the battle. */
@@ -135,7 +136,7 @@ private fun BoliConfetti() {
 /**
  * The Boli (bidding) battle game.
  *
- * Flow: pick an opponent (Tiger, Bear, Panda, Gazelle) -> Sheru and the
+ * Flow: pick an opponent (Tiger or Bear) -> Sheru and the opponent
  * opponent stand side by side in the golden arena and trade spoken bids one
  * after another -> Sheru always outbids and wins, dances, and earns coins.
  * Sheru speaks with his own recorded voice (res/raw/sheru_bid.mp3); the
@@ -151,13 +152,16 @@ fun BoliScreen(
     val tts = remember { TtsManager(context) }
     val sfx = remember { SoundEffects() }
     // Sheru's own recorded bidding voice (res/raw/sheru_bid.mp3, ~6s).
-    val sheruVoice = remember { MediaPlayer() }
+    // A fresh MediaPlayer is made for every play and released when it
+    // finishes, so there is no stale-player state to crash on.
+    var sheruVoicePlayer by remember { mutableStateOf<MediaPlayer?>(null) }
     DisposableEffect(Unit) {
         onDispose {
             tts.stop()
             tts.shutdown()
             sfx.release()
-            try { sheruVoice.release() } catch (_: Exception) { }
+            try { sheruVoicePlayer?.release() } catch (_: Exception) { }
+            sheruVoicePlayer = null
         }
     }
 
@@ -165,18 +169,52 @@ fun BoliScreen(
     // (the known clip is ~5.8s) so the battle driver can wait for it.
     fun playSheruVoice(): Long {
         return try {
-            sheruVoice.reset()
+            try { sheruVoicePlayer?.release() } catch (_: Exception) { }
+            val player = MediaPlayer()
             val afd = context.resources.openRawResourceFd(R.raw.sheru_bid)
-            sheruVoice.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+            player.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
             afd.close()
-            sheruVoice.prepare()
-            val dur = sheruVoice.duration.toLong().coerceAtLeast(1000L)
-            sheruVoice.start()
+            player.setOnCompletionListener {
+                try { player.release() } catch (_: Exception) { }
+                if (sheruVoicePlayer === player) sheruVoicePlayer = null
+            }
+            player.setOnErrorListener { _, _, _ ->
+                try { player.release() } catch (_: Exception) { }
+                if (sheruVoicePlayer === player) sheruVoicePlayer = null
+                true
+            }
+            player.prepare()
+            val dur = player.duration.toLong().coerceAtLeast(1000L)
+            player.start()
+            sheruVoicePlayer = player
             dur
         } catch (_: Exception) {
             0L
         }
     }
+
+    // Stops every sound this screen is making (TTS + Sheru's voice).
+    fun stopAllAudio() {
+        try { tts.stop() } catch (_: Exception) { }
+        try {
+            sheruVoicePlayer?.let {
+                if (it.isPlaying) it.stop()
+                it.release()
+            }
+        } catch (_: Exception) { }
+        sheruVoicePlayer = null
+    }
+
+    // Leaves the arena and goes back to the main page (never exits the
+    // app). Used by the in-app back button and the system back button.
+    fun exitBoli() {
+        stopAllAudio()
+        onBack()
+    }
+
+    // The phone's back button (or swipe) goes back to the main page,
+    // not out of the app.
+    BackHandler { exitBoli() }
 
     var phase by remember { mutableStateOf("pick") } // "pick", "battle", "win"
     var selectedOpponent by remember { mutableStateOf<BoliOpponent?>(null) }
@@ -194,6 +232,9 @@ fun BoliScreen(
     var opponentActionKey by remember { mutableIntStateOf(0) }
     var sheruLoaded by remember { mutableStateOf(false) }
     var opponentLoaded by remember { mutableStateOf(false) }
+    // Pause/play for the battle: while paused the bid sequence freezes
+    // and every sound stops; resuming replays the current turn.
+    var isPaused by remember { mutableStateOf(false) }
 
     fun startBattle(opponent: BoliOpponent) {
         selectedOpponent = opponent
@@ -208,44 +249,82 @@ fun BoliScreen(
 
     // The scripted voice battle: Sheru and the opponent trade bids, then
     // Sheru wins. Runs once per battleKey. Sheru speaks with his recorded
-    // voice clip; the opponent answers with TTS.
+    // voice clip; the opponent answers with TTS. Pause-aware: while
+    // paused the sequence freezes and all sound stops; resuming replays
+    // the turn that was interrupted, so no bid is ever half-heard.
     LaunchedEffect(battleKey) {
         if (battleKey == 0) return@LaunchedEffect
         val opponent = selectedOpponent ?: return@LaunchedEffect
         val turns = boliTurns(opponent)
-        showVs = true
-        delay(1500)
-        showVs = false
-        for (turn in turns) {
-            currentBid = turn.bid
-            currentLine = turn.line
-            currentSpeaker = turn.speaker
-            if (turn.speaker == "sheru") {
-                sheruTalking = true
-                opponentTalking = false
-                // Sheru's own voice clip (~5.8s), then a short beat.
-                val dur = playSheruVoice()
-                delay((dur + 500L).coerceAtLeast(2000L))
-            } else {
-                opponentTalking = true
-                sheruTalking = false
-                tts.speak(turn.line, turn.pitch)
-                val words = turn.line.trim().split("\\s+".toRegex()).size.coerceAtLeast(1)
-                delay(1400L + words * 550L)
+        // Waits out [ms], but if the user pauses, stops all sound and
+        // waits for resume. Returns false when paused, so the caller can
+        // replay the turn that was cut short.
+        suspend fun pauseAwareDelay(ms: Long): Boolean {
+            var remaining = ms
+            while (remaining > 0) {
+                if (isPaused) {
+                    stopAllAudio()
+                    sheruTalking = false
+                    opponentTalking = false
+                    while (isPaused) delay(200)
+                    return false
+                }
+                val step = minOf(200L, remaining)
+                delay(step)
+                remaining -= step
             }
+            return true
+        }
+        try {
+            showVs = true
+            if (!pauseAwareDelay(1500)) {
+                // Paused during the VS intro: just wait, then carry on.
+                while (isPaused) delay(200)
+            }
+            showVs = false
+            var i = 0
+            while (i < turns.size) {
+                while (isPaused) delay(200)
+                val turn = turns[i]
+                currentBid = turn.bid
+                currentLine = turn.line
+                currentSpeaker = turn.speaker
+                val completed = if (turn.speaker == "sheru") {
+                    sheruTalking = true
+                    opponentTalking = false
+                    // Sheru's own voice clip (~5.8s), then a short beat.
+                    val dur = playSheruVoice()
+                    pauseAwareDelay((dur + 500L).coerceAtLeast(2000L))
+                } else {
+                    opponentTalking = true
+                    sheruTalking = false
+                    try { tts.speak(turn.line, turn.pitch) } catch (_: Exception) { }
+                    val words = turn.line.trim().split("\\s+".toRegex()).size.coerceAtLeast(1)
+                    pauseAwareDelay(1400L + words * 550L)
+                }
+                sheruTalking = false
+                opponentTalking = false
+                if (!completed) continue // replay this turn from the top
+                if (!pauseAwareDelay(500)) continue // paused in the gap: replay
+                i++
+            }
+            // Sheru wins: dance, his voice clip, fanfare, coins.
+            phase = "win"
+            currentLine = "Billion trillion dollars! Sheru Bhai wins!"
+            currentSpeaker = "sheru"
+            sheruActionName = "Dance"
+            sheruActionKey++
+            playSheruVoice()
+            try { sfx.playTaDa() } catch (_: Exception) { }
+            onWin(1000)
+        } catch (_: Exception) {
+            // A failed battle must never crash the app: just show the
+            // picker again so the user can try another round.
+            stopAllAudio()
             sheruTalking = false
             opponentTalking = false
-            delay(500)
+            phase = "pick"
         }
-        // Sheru wins: dance, his voice clip, fanfare, coins.
-        phase = "win"
-        currentLine = "Billion trillion dollars! Sheru Bhai wins!"
-        currentSpeaker = "sheru"
-        sheruActionName = "Dance"
-        sheruActionKey++
-        playSheruVoice()
-        sfx.playTaDa()
-        onWin(1000)
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -270,11 +349,7 @@ fun BoliScreen(
                     .padding(start = 8.dp, end = 12.dp, top = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = {
-                    tts.stop()
-                    try { if (sheruVoice.isPlaying) sheruVoice.stop() } catch (_: Exception) { }
-                    onBack()
-                }) {
+                IconButton(onClick = { exitBoli() }) {
                     Icon(
                         imageVector = Icons.Filled.ArrowBack,
                         contentDescription = "Back",
@@ -289,6 +364,18 @@ fun BoliScreen(
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(modifier = Modifier.weight(1f))
+                // Pause / play: freezes the bid battle (and all sound)
+                // mid-round; resuming replays the turn that was cut.
+                if (phase == "battle") {
+                    IconButton(onClick = { isPaused = !isPaused }) {
+                        Icon(
+                            imageVector = if (isPaused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
+                            contentDescription = if (isPaused) "Play" else "Pause",
+                            tint = Color(0xFFFFD54F),
+                            modifier = Modifier.size(30.dp)
+                        )
+                    }
+                }
                 if (currentBid.isNotBlank() && phase != "pick") {
                     Box(
                         modifier = Modifier
@@ -410,7 +497,11 @@ fun BoliScreen(
                             )
                         }
                         Box(modifier = Modifier.weight(1f)) {
-                            key(opponentAsset, battleKey) {
+                            // The view is only rebuilt when the opponent
+                            // file itself changes — NOT on every battle, so
+                            // the 3D engine is never torn down and rebuilt
+                            // mid-game (that churn is what crashed the app).
+                            key(opponentAsset) {
                                 Sheru3DView(
                                     modifier = Modifier.fillMaxSize(),
                                     isTalking = opponentTalking,
@@ -523,11 +614,7 @@ fun BoliScreen(
                             Text("Play Again", fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                         Button(
-                            onClick = {
-                                tts.stop()
-                                try { if (sheruVoice.isPlaying) sheruVoice.stop() } catch (_: Exception) { }
-                                onBack()
-                            },
+                            onClick = { exitBoli() },
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(24.dp),
                             colors = ButtonDefaults.buttonColors(
