@@ -72,15 +72,20 @@ private object SharedFilamentEngine {
     private var engine: Engine? = null
 
     fun get(): Engine {
-        return engine ?: synchronized(this) {
-            engine ?: Engine.create().also { engine = it }
+        val current = engine
+        if (current != null && current.isValid) return current
+        return synchronized(this) {
+            val locked = engine
+            if (locked != null && locked.isValid) locked
+            else Engine.create().also { engine = it }
         }
     }
 }
 
 /** Everything Filament owns for one 3D view, so the render loop, the
  *  surface callbacks and the cleanup all see the same objects. */
-private class FilamentHolder {    var engine: Engine? = null
+private class FilamentHolder {
+    var engine: Engine? = null
     var renderer: Renderer? = null
     var scene: Scene? = null
     var view: View? = null
@@ -88,6 +93,7 @@ private class FilamentHolder {    var engine: Engine? = null
     var cameraEntity: Int = 0
     var swapChain: SwapChain? = null
     var uiHelper: UiHelper? = null
+    var materialProvider: UbershaderProvider? = null
     var assetLoader: AssetLoader? = null
     var resourceLoader: ResourceLoader? = null
     var asset: FilamentAsset? = null
@@ -141,7 +147,15 @@ fun Sheru3DView(
     onModelAvailable: (Boolean) -> Unit,
     // Which .glb in assets to load ("sheru.glb" by default). The Boli
     // screen passes an opponent file here (tiger.glb, bear.glb, ...).
-    assetName: String = "sheru.glb"
+    assetName: String = "sheru.glb",
+    // When true, the triggered [actionName] loops until another action
+    // or talking starts (used for win/lose poses in the arena).
+    loopAction: Boolean = false,
+    // Preferred talking animation clip name when [isTalking] is true.
+    talkAnimName: String = "Talk",
+    // Camera framing distance & target height (smaller distance = bigger Sheru).
+    cameraDistance: Float = 2.35f,
+    cameraTargetY: Double = -0.11,
 ) {
     val context = LocalContext.current
     val holder = remember { FilamentHolder() }
@@ -150,6 +164,10 @@ fun Sheru3DView(
     val latestTalking = rememberUpdatedState(isTalking)
     val latestActionName = rememberUpdatedState(actionName)
     val latestActionKey = rememberUpdatedState(actionKey)
+    val latestLoopAction = rememberUpdatedState(loopAction)
+    val latestTalkAnim = rememberUpdatedState(talkAnimName)
+    val latestDistance = rememberUpdatedState(cameraDistance)
+    val latestTargetY = rememberUpdatedState(cameraTargetY)
     val latestAvailable = rememberUpdatedState(onModelAvailable)
 
     fun reportLoad(ok: Boolean) {
@@ -216,6 +234,10 @@ fun Sheru3DView(
             holder.animator = asset.instance.animator
             holder.animNames = (0 until (holder.animator?.animationCount ?: 0))
                 .mapNotNull { holder.animator?.getAnimationName(it) }
+            (findAnim(holder.animNames, "Idle")
+                ?: findAnim(holder.animNames, "Standing_Arguing")
+                ?: holder.animNames.firstOrNull())
+                ?.let { holder.activeAnim = it }
             holder.modelLoaded = true
             true
         } catch (_: Exception) {
@@ -250,23 +272,27 @@ fun Sheru3DView(
                     // origin (-0.11) so Sheru fits completely head-to-toe above
                     // the bottom action buttons.
                     val az = Math.toRadians(latestAzimuth.value.toDouble())
-                    val dist = 2.35f
+                    val dist = latestDistance.value
                     val eyeX = (sin(az) * dist).toFloat()
                     val eyeZ = (cos(az) * dist).toFloat()
                     camera.lookAt(
                         eyeX.toDouble(), 0.24, eyeZ.toDouble(),
-                        0.0, -0.11, 0.0,
+                        0.0, latestTargetY.value, 0.0,
                         0.0, 1.0, 0.0
                     )
                     // Animation for this moment.
                     val animator = holder.animator
                     if (animator != null && animator.animationCount > 0) {
+                        val defaultIdle = findAnim(holder.animNames, "Idle")
+                            ?: findAnim(holder.animNames, "Standing_Arguing")
+                            ?: holder.animNames.firstOrNull()
+                            ?: "Idle"
                         val talkingNow = latestTalking.value
                         if (talkingNow != holder.wasTalking) {
                             holder.wasTalking = talkingNow
                             holder.activeAnimStartNanos = frameTimeNanos
                             if (talkingNow) {
-                                holder.activeAnim = "Idle"
+                                holder.activeAnim = defaultIdle
                                 holder.activeAnimOneShot = false
                             }
                         }
@@ -275,46 +301,48 @@ fun Sheru3DView(
                             holder.lastActionKey = key
                             findAnim(holder.animNames, latestActionName.value)?.let {
                                 holder.activeAnim = it
-                                holder.activeAnimOneShot = !it.equals("Idle", ignoreCase = true)
+                                holder.activeAnimOneShot =
+                                    !latestLoopAction.value && !it.equals(defaultIdle, ignoreCase = true)
                                 holder.activeAnimStartNanos = frameTimeNanos
                             }
                         }
+                        val talkClip = findAnim(holder.animNames, latestTalkAnim.value)
+                            ?: findAnim(holder.animNames, "Talking")
+                            ?: findAnim(holder.animNames, "Talk")
                         val wanted = when {
-                            talkingNow && findAnim(holder.animNames, "Talk") != null -> "Talk"
+                            talkingNow && talkClip != null -> talkClip
                             else -> holder.activeAnim
                         }
-                        val animName = findAnim(holder.animNames, wanted)
-                            ?: findAnim(holder.animNames, "Idle")
-                        if (animName != null) {
-                            val idx = holder.animNames.indexOf(animName)
-                            if (idx >= 0) {
-                                val duration =
-                                    animator.getAnimationDuration(idx).coerceAtLeast(0.1f)
-                                val elapsedSec =
-                                    ((frameTimeNanos - holder.activeAnimStartNanos) / 1_000_000_000f)
-                                        .coerceAtLeast(0f)
-                                if (holder.activeAnimOneShot &&
-                                    !latestTalking.value &&
-                                    animName == holder.activeAnim &&
-                                    elapsedSec >= duration
-                                ) {
-                                    holder.activeAnim = "Idle"
-                                    holder.activeAnimOneShot = false
-                                    holder.activeAnimStartNanos = frameTimeNanos
-                                    val idleName = findAnim(holder.animNames, "Idle")
-                                    val idleIdx = if (idleName != null) holder.animNames.indexOf(idleName) else -1
-                                    if (idleIdx >= 0) {
-                                        animator.applyAnimation(idleIdx, 0f)
-                                    } else {
-                                        animator.applyAnimation(idx, 0f)
-                                    }
+                        val animName = findAnim(holder.animNames, wanted) ?: defaultIdle
+                        val idx = holder.animNames.indexOf(animName)
+                        if (idx >= 0) {
+                            val duration =
+                                animator.getAnimationDuration(idx).coerceAtLeast(0.1f)
+                            val elapsedSec =
+                                ((frameTimeNanos - holder.activeAnimStartNanos) / 1_000_000_000f)
+                                    .coerceAtLeast(0f)
+                            if (holder.activeAnimOneShot &&
+                                !latestLoopAction.value &&
+                                !latestTalking.value &&
+                                animName == holder.activeAnim &&
+                                elapsedSec >= duration
+                            ) {
+                                holder.activeAnim = defaultIdle
+                                holder.activeAnimOneShot = false
+                                holder.activeAnimStartNanos = frameTimeNanos
+                                val idleIdx = holder.animNames.indexOf(defaultIdle)
+                                if (idleIdx >= 0) {
+                                    animator.applyAnimation(idleIdx, 0f)
                                 } else {
-                                    animator.applyAnimation(idx, elapsedSec % duration)
+                                    animator.applyAnimation(idx, 0f)
                                 }
-                                animator.updateBoneMatrices()
+                            } else {
+                                animator.applyAnimation(idx, elapsedSec % duration)
                             }
+                            animator.updateBoneMatrices()
                         }
                     }
+                    if (!engine.isValid) return@withFrameNanos
                     if (renderer.beginFrame(swapChain, frameTimeNanos)) {
                         renderer.render(view)
                         renderer.endFrame()
@@ -411,30 +439,41 @@ fun Sheru3DView(
                     holder.renderer = renderer
                     holder.scene = scene
                     holder.view = view
+                    val materialProvider = UbershaderProvider(engine)
+                    holder.materialProvider = materialProvider
                     holder.assetLoader =
-                        AssetLoader(engine, UbershaderProvider(engine), em)
+                        AssetLoader(engine, materialProvider, em)
                     holder.resourceLoader = ResourceLoader(engine)
 
                     uiHelper.renderCallback = object : UiHelper.RendererCallback {
                         override fun onNativeWindowChanged(surface: Surface) {
+                            if (!alive || !engine.isValid) return
                             try {
-                                holder.swapChain?.let { engine.destroySwapChain(it) }
+                                holder.swapChain?.let {
+                                    holder.swapChain = null
+                                    engine.destroySwapChain(it)
+                                }
                                 holder.swapChain = engine.createSwapChain(surface, uiHelper.swapChainFlags)
                             } catch (_: Exception) {
+                                holder.swapChain = null
                             }
                         }
 
                         override fun onDetachedFromSurface() {
                             try {
-                                holder.swapChain?.let { engine.destroySwapChain(it) }
+                                holder.swapChain?.let {
+                                    holder.swapChain = null
+                                    if (engine.isValid) engine.destroySwapChain(it)
+                                }
                             } catch (_: Exception) {
                             }
                             holder.swapChain = null
                         }
 
                         override fun onResized(width: Int, height: Int) {
+                            if (!alive || width <= 0 || height <= 0) return
                             view.viewport = Viewport(0, 0, width, height)
-                            val aspect = if (height > 0) width.toDouble() / height else 0.5
+                            val aspect = width.toDouble() / height
                             camera.setProjection(40.0, aspect, 0.05, 100.0, Camera.Fov.VERTICAL)
                         }
                     }
@@ -451,40 +490,56 @@ fun Sheru3DView(
     DisposableEffect(Unit) {
         onDispose {
             alive = false
+            val engine = holder.engine
             try {
                 holder.uiHelper?.detach()
             } catch (_: Exception) {
             }
             try {
-                holder.asset?.let { holder.assetLoader?.destroyAsset(it) }
+                holder.swapChain?.let {
+                    holder.swapChain = null
+                    if (engine != null && engine.isValid) engine.destroySwapChain(it)
+                }
+            } catch (_: Exception) {
+            }
+            try {
+                if (engine != null && engine.isValid) {
+                    engine.flushAndWait(500_000_000L)
+                }
+            } catch (_: Exception) {
+            }
+            try {
+                holder.asset?.let { asset ->
+                    holder.scene?.removeEntities(asset.entities)
+                    holder.assetLoader?.destroyAsset(asset)
+                }
+                holder.asset = null
+                holder.animator = null
             } catch (_: Exception) {
             }
             try {
                 holder.resourceLoader?.destroy()
+                holder.resourceLoader = null
             } catch (_: Exception) {
             }
             try {
                 holder.assetLoader?.destroy()
+                holder.assetLoader = null
             } catch (_: Exception) {
             }
             try {
-                holder.swapChain?.let { holder.engine?.destroySwapChain(it) }
+                holder.materialProvider?.destroyMaterials()
+                holder.materialProvider?.destroy()
+                holder.materialProvider = null
             } catch (_: Exception) {
             }
             try {
-                holder.view?.let { holder.engine?.destroyView(it) }
-            } catch (_: Exception) {
-            }
-            try {
-                holder.indirectLight?.let { holder.engine?.destroyIndirectLight(it) }
-            } catch (_: Exception) {
-            }
-            try {
-                holder.scene?.let { holder.engine?.destroyScene(it) }
-            } catch (_: Exception) {
-            }
-            try {
-                holder.renderer?.let { holder.engine?.destroyRenderer(it) }
+                if (engine != null && engine.isValid) {
+                    holder.view?.let { engine.destroyView(it) }
+                    holder.indirectLight?.let { engine.destroyIndirectLight(it) }
+                    holder.scene?.let { engine.destroyScene(it) }
+                    holder.renderer?.let { engine.destroyRenderer(it) }
+                }
             } catch (_: Exception) {
             }
             try {
@@ -497,6 +552,9 @@ fun Sheru3DView(
             // The Engine itself is shared (SharedFilamentEngine) and is
             // never destroyed here: another view may still be using it,
             // and destroying it under a live view is a native crash.
+            holder.view = null
+            holder.scene = null
+            holder.renderer = null
             holder.indirectLight = null
             holder.uiHelper = null
             holder.engine = null

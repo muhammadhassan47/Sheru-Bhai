@@ -1,6 +1,7 @@
 package com.talkingleo.app.audio
 
 import android.content.Context
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
@@ -50,13 +51,18 @@ class TtsManager(context: Context) {
         }
     }
 
+    var volume: Float = 1.0f
+
     /** Speak [text] out loud. Higher [pitch] = funnier, more cartoon-like. */
     fun speak(text: String, pitch: Float = 1.5f, rate: Float = 0.95f) {
         val engine = tts ?: return
         if (!isReady || text.isBlank()) return
         engine.setPitch(pitch)
         engine.setSpeechRate(rate)
-        engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "leo-utterance")
+        val params = Bundle().apply {
+            putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, volume.coerceIn(0f, 1f))
+        }
+        engine.speak(text, TextToSpeech.QUEUE_FLUSH, params, "leo-utterance")
     }
 
     fun stop() {
