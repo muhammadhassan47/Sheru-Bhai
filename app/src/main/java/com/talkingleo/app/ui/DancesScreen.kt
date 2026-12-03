@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -115,15 +116,15 @@ fun DancesScreen() {
                 )
             }
 
-            // The dance / emote grid: two compact cards per row, so
+            // The dance / emote grid: two slim cards per row, so
             // Sheru keeps most of the screen for the stage.
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 items(SheruDances) { dance ->
                     Button(
@@ -133,31 +134,26 @@ fun DancesScreen() {
                             currentDance = "${dance.emoji} ${dance.name}!"
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color(0xFFFFD54F),
                             contentColor = Color(0xFF4E342E)
                         ),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(
                             horizontal = 8.dp,
-                            vertical = 8.dp
+                            vertical = 6.dp
                         )
                     ) {
-                        Column(
+                        Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(text = dance.emoji, fontSize = 22.sp)
+                            Text(text = dance.emoji, fontSize = 16.sp)
                             Text(
                                 text = dance.name,
-                                fontSize = 13.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                textAlign = TextAlign.Center
-                            )
-                            Text(
-                                text = dance.tagline,
-                                fontSize = 10.sp,
                                 maxLines = 1,
                                 textAlign = TextAlign.Center
                             )
