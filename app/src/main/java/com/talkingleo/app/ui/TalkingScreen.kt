@@ -24,6 +24,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -43,13 +44,17 @@ import androidx.compose.material.icons.filled.ChatBubble
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Villa
+import androidx.compose.material.icons.filled.WavingHand
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -75,7 +80,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -229,6 +233,8 @@ fun TalkingScreen() {
     var model3DLoaded by remember { mutableStateOf(false) }
     var actionName by remember { mutableStateOf("") }
     var actionKey by remember { mutableIntStateOf(0) }
+    var manualTalking by remember { mutableStateOf(false) }
+    var nextTapIsDance by remember { mutableStateOf(false) }
     // Camera orbit for the 3D lion: drag left/right to spin him around.
     var azimuthDeg by remember { mutableStateOf(0f) }
     var showRotateHint by remember { mutableStateOf(false) }
@@ -379,14 +385,31 @@ fun TalkingScreen() {
                 say("Oye! My tail is not a toy!", pitch = 1.5f)
             }
             Reaction.GENERIC -> {
-                status = "$lionName is happy to see you!"
                 soundEffects.playPop()
                 actionName = "Wave"
                 actionKey++
-                say("Hehe! Sheru Bhai is here!", pitch = 1.6f)
             }
             Reaction.NONE -> Unit
         }
+    }
+
+    fun triggerWave() {
+        manualTalking = false
+        soundEffects.playPop()
+        actionName = "Wave"
+        actionKey++
+    }
+
+    fun triggerDance() {
+        manualTalking = false
+        soundEffects.playTaDa()
+        actionName = "Dance"
+        actionKey++
+    }
+
+    fun toggleTalkingAnim() {
+        manualTalking = !manualTalking
+        soundEffects.playPop()
     }
 
     fun beginRecording() {
@@ -555,25 +578,29 @@ fun TalkingScreen() {
                     // on any screen shape.
                     val w = size.width.toFloat()
                     val h = size.height.toFloat()
-                    val lionSize = min(w, h) * 0.80f
+                    val lionSize = min(w, h) * 0.78f
                     val cx = w / 2f
-                    val cy = h * 0.52f
+                    val cy = h * 0.45f
                     fun d(px: Float, py: Float): Float {
                         val dx = offset.x - px
                         val dy = offset.y - py
                         return sqrt(dx * dx + dy * dy)
                     }
-                    val inLion = offset.x in (cx - 0.32f * lionSize)..(cx + 0.42f * lionSize) &&
-                        offset.y in (cy - 0.52f * lionSize)..(cy + 0.50f * lionSize)
+                    val inLion = offset.x in (cx - 0.35f * lionSize)..(cx + 0.35f * lionSize) &&
+                        offset.y in (cy - 0.50f * lionSize)..(cy + 0.50f * lionSize)
                     if (!inLion) return@detectTapGestures
                     if (sleeping) {
                         toggleSleep()
                         return@detectTapGestures
                     }
                     if (model3DLoaded) {
-                        // A 3D model has no per-part tap zones: any tap
-                        // on him is a happy wave.
-                        onLionTapped(Reaction.GENERIC)
+                        // First tap waves, second tap dances, alternating.
+                        if (nextTapIsDance) {
+                            triggerDance()
+                        } else {
+                            triggerWave()
+                        }
+                        nextTapIsDance = !nextTapIsDance
                         return@detectTapGestures
                     }
                     val zone = when {
@@ -614,7 +641,7 @@ fun TalkingScreen() {
         if (has3DModel) {
             Sheru3DView(
                 modifier = Modifier.fillMaxSize(),
-                isTalking = isTalking,
+                isTalking = isTalking || manualTalking,
                 actionName = actionName,
                 actionKey = actionKey,
                 azimuthDeg = azimuthDeg,
@@ -668,26 +695,6 @@ fun TalkingScreen() {
                 CoinsPill(coins)
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Speech bubble with what Sheru Bhai just said or did.
-            if (status.isNotBlank()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp)
-                        .background(Color.White.copy(alpha = 0.95f), RoundedCornerShape(16.dp))
-                        .padding(horizontal = 14.dp, vertical = 8.dp)
-                ) {
-                    Text(
-                        text = status,
-                        textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            }
-
             if (showRotateHint) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Box(
@@ -732,7 +739,7 @@ fun TalkingScreen() {
                 )
         )
 
-        // Controls floating on the mansion: mic and bottom navigation.
+        // Controls floating on the mansion: animation buttons, mic, and bottom nav.
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -740,10 +747,79 @@ fun TalkingScreen() {
                 .padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            // Animation controls: Wave, Start Talking / Stop Talking, Dance.
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedButton(
+                    onClick = ::triggerWave,
+                    shape = RoundedCornerShape(24.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = Color.Black.copy(alpha = 0.55f),
+                        contentColor = Color.White
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.WavingHand,
+                        contentDescription = "Wave",
+                        modifier = Modifier.size(18.dp),
+                        tint = Color(0xFFFFD54F)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Wave", fontSize = 13.sp, maxLines = 1)
+                }
+
+                Button(
+                    onClick = ::toggleTalkingAnim,
+                    shape = RoundedCornerShape(24.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (manualTalking) Color(0xFFE53935) else Color(0xFFFFD54F),
+                        contentColor = if (manualTalking) Color.White else Color(0xFF4E342E)
+                    )
+                ) {
+                    Icon(
+                        imageVector = if (manualTalking) Icons.Filled.Stop else Icons.Filled.RecordVoiceOver,
+                        contentDescription = if (manualTalking) "Stop Talking" else "Start Talking",
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (manualTalking) "Stop Talking" else "Start Talking",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = ::triggerDance,
+                    shape = RoundedCornerShape(24.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = Color.Black.copy(alpha = 0.55f),
+                        contentColor = Color.White
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.MusicNote,
+                        contentDescription = "Dance",
+                        modifier = Modifier.size(18.dp),
+                        tint = Color(0xFFFFD54F)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Dance", fontSize = 13.sp, maxLines = 1)
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
             // Microphone (talk-back): tap, talk, tap again — he repeats you.
             Button(
                 onClick = ::onMicClick,
-                modifier = Modifier.size(76.dp),
+                modifier = Modifier.size(68.dp),
                 shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = if (isRecording) Color(0xFFE53935) else Color(0xFFFFD54F),
@@ -753,11 +829,11 @@ fun TalkingScreen() {
                 Icon(
                     imageVector = if (isRecording) Icons.Filled.Stop else Icons.Filled.Mic,
                     contentDescription = if (isRecording) "Stop recording" else "Talk to Sheru Bhai",
-                    modifier = Modifier.size(34.dp)
+                    modifier = Modifier.size(32.dp)
                 )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             // Bottom navigation: Home, Cars, Houses, Chat.
             SheruBottomNav(currentTab, ::onNavClick)

@@ -18,6 +18,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.google.android.filament.Camera
 import com.google.android.filament.Engine
 import com.google.android.filament.EntityManager
+import com.google.android.filament.IndirectLight
 import com.google.android.filament.LightManager
 import com.google.android.filament.Renderer
 import com.google.android.filament.Scene
@@ -41,6 +42,7 @@ import kotlinx.coroutines.withContext
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * Finds an animation in the model by name, ignoring case and any
@@ -71,12 +73,14 @@ private class FilamentHolder {
     var animator: Animator? = null
     var animNames: List<String> = emptyList()
     var lightEntities: List<Int> = emptyList()
+    var indirectLight: IndirectLight? = null
     var modelLoaded: Boolean = false
     var loadReported: Boolean = false
     var renderFailureReported: Boolean = false
     var activeAnim: String = "Idle"
     var activeAnimOneShot: Boolean = false
     var activeAnimStartNanos: Long = 0L
+    var wasTalking: Boolean = false
     var lastActionKey: Int = 0
 }
 
@@ -213,18 +217,30 @@ fun Sheru3DView(
                 withFrameNanos { frameTimeNanos ->
                     if (!alive) return@withFrameNanos
                     // Orbit: the camera walks a circle around the lion.
+                    // Pulled back slightly (dist = 2.35) and aimed slightly below
+                    // origin (-0.11) so Sheru fits completely head-to-toe above
+                    // the bottom action buttons.
                     val az = Math.toRadians(latestAzimuth.value.toDouble())
-                    val dist = 1.75f
+                    val dist = 2.35f
                     val eyeX = (sin(az) * dist).toFloat()
                     val eyeZ = (cos(az) * dist).toFloat()
                     camera.lookAt(
-                        eyeX.toDouble(), 0.30, eyeZ.toDouble(),
-                        0.0, 0.02, 0.0,
+                        eyeX.toDouble(), 0.24, eyeZ.toDouble(),
+                        0.0, -0.11, 0.0,
                         0.0, 1.0, 0.0
                     )
                     // Animation for this moment.
                     val animator = holder.animator
                     if (animator != null && animator.animationCount > 0) {
+                        val talkingNow = latestTalking.value
+                        if (talkingNow != holder.wasTalking) {
+                            holder.wasTalking = talkingNow
+                            holder.activeAnimStartNanos = frameTimeNanos
+                            if (talkingNow) {
+                                holder.activeAnim = "Idle"
+                                holder.activeAnimOneShot = false
+                            }
+                        }
                         val key = latestActionKey.value
                         if (key != 0 && key != holder.lastActionKey) {
                             holder.lastActionKey = key
@@ -235,7 +251,7 @@ fun Sheru3DView(
                             }
                         }
                         val wanted = when {
-                            latestTalking.value && findAnim(holder.animNames, "Talk") != null -> "Talk"
+                            talkingNow && findAnim(holder.animNames, "Talk") != null -> "Talk"
                             else -> holder.activeAnim
                         }
                         val animName = findAnim(holder.animNames, wanted)
@@ -322,31 +338,29 @@ fun Sheru3DView(
                     val em = EntityManager.get()
                     val camEntity = em.create()
                     val camera = engine.createCamera(camEntity)
-                    // Brighter than the old default (16, 1/125, 100):
-                    // about two stops more light, so the lion is easy
-                    // to see instead of dark.
-                    camera.setExposure(8f, 1f / 125f, 100f)
+                    // Standard PBR exposure (Sunny 16) paired with balanced
+                    // directional + ambient lighting so highlights do not blow out.
+                    camera.setExposure(16f, 1f / 125f, 100f)
                     camera.setProjection(40.0, 0.5, 0.05, 100.0, Camera.Fov.VERTICAL)
                     view.camera = camera
                     holder.camera = camera
                     holder.cameraEntity = camEntity
-                    // Six directional lights, from all sides, so no part
-                    // of him is ever black: the old 3-light setup left
-                    // his back and the top of his mane in the dark (only
-                    // the weak rim light reached them). Key and fill light
-                    // the front, two strong lights light the back, one
-                    // lights the crown of the mane, one fills from below.
-                    // Back lights are much stronger than the front key:
-                    // on the phone the back still rendered almost black
-                    // with equal lights, so the back gets 2.5x the key
-                    // plus a straight-on back light, and every direction
-                    // is normalised so Filament reads it exactly.
+                    // Omnidirectional ambient light (IBL) fills shadows evenly on
+                    // every side so the back and undersides never turn pitch black.
+                    val indirectLight = IndirectLight.Builder()
+                        .irradiance(1, floatArrayOf(1.0f, 1.0f, 1.0f))
+                        .intensity(32_000f)
+                        .build(engine)
+                    scene.indirectLight = indirectLight
+                    holder.indirectLight = indirectLight
+                    // Symmetric front, back, and side directional lights of
+                    // moderate intensity so all 360 degrees look natural and even.
                     val lights = mutableListOf<Int>()
                     fun addLight(
                         r: Float, g: Float, b: Float,
                         intensity: Float, dx: Float, dy: Float, dz: Float
                     ) {
-                        val len = kotlin.math.sqrt(dx * dx + dy * dy + dz * dz)
+                        val len = sqrt(dx * dx + dy * dy + dz * dz)
                         val e = em.create()
                         LightManager.Builder(LightManager.Type.DIRECTIONAL)
                             .color(r, g, b)
@@ -356,13 +370,10 @@ fun Sheru3DView(
                         scene.addEntity(e)
                         lights.add(e)
                     }
-                    addLight(1.0f, 0.95f, 0.85f, 250000f, 0.4f, -1.0f, -0.6f)
-                    addLight(0.85f, 0.9f, 1.0f, 125000f, -0.6f, -0.4f, -0.8f)
-                    addLight(1.0f, 0.9f, 0.7f, 100000f, 0.2f, 0.5f, 1.0f)
-                    addLight(1.0f, 0.9f, 0.8f, 100000f, -0.5f, 0.3f, 1.0f)
-                    addLight(1.0f, 0.9f, 0.75f, 80000f, 0.0f, 0.15f, 1.0f)
-                    addLight(1.0f, 0.95f, 0.9f, 30000f, 0.1f, -1.0f, 0.3f)
-                    addLight(0.9f, 0.95f, 1.0f, 20000f, 0.0f, 0.6f, -1.0f)
+                    addLight(1.0f, 0.97f, 0.92f, 38_000f, 0.35f, -0.7f, -0.8f)
+                    addLight(1.0f, 0.97f, 0.92f, 38_000f, -0.35f, -0.7f, 0.8f)
+                    addLight(0.95f, 0.97f, 1.0f, 20_000f, 0.9f, -0.35f, 0.0f)
+                    addLight(0.95f, 0.97f, 1.0f, 20_000f, -0.9f, -0.35f, 0.0f)
                     holder.lightEntities = lights
                     holder.engine = engine
                     holder.renderer = renderer
@@ -433,6 +444,10 @@ fun Sheru3DView(
             } catch (_: Exception) {
             }
             try {
+                holder.indirectLight?.let { holder.engine?.destroyIndirectLight(it) }
+            } catch (_: Exception) {
+            }
+            try {
                 holder.scene?.let { holder.engine?.destroyScene(it) }
             } catch (_: Exception) {
             }
@@ -451,6 +466,7 @@ fun Sheru3DView(
                 holder.engine?.destroy()
             } catch (_: Exception) {
             }
+            holder.indirectLight = null
             holder.uiHelper = null
             holder.engine = null
             holder.swapChain = null
