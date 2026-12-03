@@ -237,10 +237,8 @@ fun TalkingScreen() {
     var actionKey by remember { mutableIntStateOf(0) }
     var manualTalking by remember { mutableStateOf(false) }
     var nextTapIsDance by remember { mutableStateOf(false) }
-    // Boli battle game + toggleable accessories (glasses, gold chain).
+    // Boli battle game.
     var showBoli by remember { mutableStateOf(false) }
-    var showGlasses by remember { mutableStateOf(true) }
-    var showChain by remember { mutableStateOf(true) }
     // Camera orbit for the 3D lion: drag left/right to spin him around.
     var azimuthDeg by remember { mutableStateOf(0f) }
     var showRotateHint by remember { mutableStateOf(false) }
@@ -647,9 +645,7 @@ fun TalkingScreen() {
                 actionName = actionName,
                 actionKey = actionKey,
                 azimuthDeg = azimuthDeg,
-                onModelAvailable = { model3DLoaded = it },
-                showGlasses = showGlasses,
-                showChain = showChain
+                onModelAvailable = { model3DLoaded = it }
             )
         }
 
@@ -690,41 +686,12 @@ fun TalkingScreen() {
                 .statusBarsPadding()
                 .padding(start = 12.dp, end = 12.dp, top = 8.dp)
         ) {
-            // Top bar: accessory toggles on the left, coins on the right.
+            // Top bar: coins on the right.
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // Glasses toggle.
-                    Button(
-                        onClick = { showGlasses = !showGlasses },
-                        shape = RoundedCornerShape(20.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (showGlasses) Color(0xFFFFD54F) else Color.Black.copy(alpha = 0.55f),
-                            contentColor = if (showGlasses) Color(0xFF4E342E) else Color.White
-                        )
-                    ) {
-                        Text("Glasses", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                    }
-                    // Gold chain toggle.
-                    Button(
-                        onClick = { showChain = !showChain },
-                        shape = RoundedCornerShape(20.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (showChain) Color(0xFFFFD54F) else Color.Black.copy(alpha = 0.55f),
-                            contentColor = if (showChain) Color(0xFF4E342E) else Color.White
-                        )
-                    ) {
-                        Text("Chain", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                    }
-                }
                 CoinsPill(coins)
             }
 

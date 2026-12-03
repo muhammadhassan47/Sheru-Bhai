@@ -1,6 +1,7 @@
 package com.talkingleo.app.ui
 
 import android.content.Context
+import android.media.MediaPlayer
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -80,11 +81,13 @@ private data class BoliTurn(
 
 private fun boliTurns(opponent: BoliOpponent): List<BoliTurn> = listOf(
     BoliTurn("opponent", "One billion dollars! I am the king!", opponent.pitch, "1 Billion"),
-    BoliTurn("sheru", "Ten billion dollars, beta! Sheru Bhai is here!", 1.5f, "10 Billion"),
+    // Sheru's line is his own recorded voice (res/raw/sheru_bid.mp3), so
+    // the banner shows the bid he is making.
+    BoliTurn("sheru", "Sheru bids 10 Billion dollars!", 1.5f, "10 Billion"),
     BoliTurn("opponent", "Twenty billion! Nobody beats me!", opponent.pitch, "20 Billion"),
-    BoliTurn("sheru", "One hundred billion! Paisa hi paisa!", 1.5f, "100 Billion"),
+    BoliTurn("sheru", "Sheru bids 100 Billion dollars!", 1.5f, "100 Billion"),
     BoliTurn("opponent", "One trillion dollars! Take that!", opponent.pitch, "1 Trillion"),
-    BoliTurn("sheru", "One hundred trillion! Sheru Bhai never loses!", 1.5f, "100 Trillion"),
+    BoliTurn("sheru", "Sheru bids 100 Trillion dollars!", 1.5f, "100 Trillion"),
     BoliTurn("opponent", "Five hundred trillion... okay, you win...", opponent.pitch, "500 Trillion"),
     BoliTurn("sheru", "Billion trillion dollars! Sheru Bhai wins!", 1.5f, "Billion Trillion")
 )
@@ -133,11 +136,11 @@ private fun BoliConfetti() {
  * The Boli (bidding) battle game.
  *
  * Flow: pick an opponent (Tiger, Bear, Panda, Gazelle) -> Sheru and the
- * opponent stand side by side in the arena and trade spoken bids one after
- * another -> Sheru always outbids and wins, dances, and earns coins.
- * The voice lines are TTS for now; the user's own voice files can replace
- * them later, and each opponent's real .glb drops into assets under its
- * file name (tiger.glb, bear.glb, panda.glb, gazelle.glb).
+ * opponent stand side by side in the golden arena and trade spoken bids one
+ * after another -> Sheru always outbids and wins, dances, and earns coins.
+ * Sheru speaks with his own recorded voice (res/raw/sheru_bid.mp3); the
+ * opponent answers with TTS. Each opponent's real .glb drops into assets
+ * under its file name (tiger.glb, bear.glb, panda.glb, gazelle.glb).
  */
 @Composable
 fun BoliScreen(
@@ -147,11 +150,31 @@ fun BoliScreen(
     val context = LocalContext.current
     val tts = remember { TtsManager(context) }
     val sfx = remember { SoundEffects() }
+    // Sheru's own recorded bidding voice (res/raw/sheru_bid.mp3, ~6s).
+    val sheruVoice = remember { MediaPlayer() }
     DisposableEffect(Unit) {
         onDispose {
             tts.stop()
             tts.shutdown()
             sfx.release()
+            try { sheruVoice.release() } catch (_: Exception) { }
+        }
+    }
+
+    // Plays Sheru's recorded voice clip once. Returns its length in ms
+    // (the known clip is ~5.8s) so the battle driver can wait for it.
+    fun playSheruVoice(): Long {
+        return try {
+            sheruVoice.reset()
+            val afd = context.resources.openRawResourceFd(R.raw.sheru_bid)
+            sheruVoice.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+            afd.close()
+            sheruVoice.prepare()
+            val dur = sheruVoice.duration.toLong().coerceAtLeast(1000L)
+            sheruVoice.start()
+            dur
+        } catch (_: Exception) {
+            0L
         }
     }
 
@@ -184,7 +207,8 @@ fun BoliScreen(
     }
 
     // The scripted voice battle: Sheru and the opponent trade bids, then
-    // Sheru wins. Runs once per battleKey.
+    // Sheru wins. Runs once per battleKey. Sheru speaks with his recorded
+    // voice clip; the opponent answers with TTS.
     LaunchedEffect(battleKey) {
         if (battleKey == 0) return@LaunchedEffect
         val opponent = selectedOpponent ?: return@LaunchedEffect
@@ -199,24 +223,27 @@ fun BoliScreen(
             if (turn.speaker == "sheru") {
                 sheruTalking = true
                 opponentTalking = false
+                // Sheru's own voice clip (~5.8s), then a short beat.
+                val dur = playSheruVoice()
+                delay((dur + 500L).coerceAtLeast(2000L))
             } else {
                 opponentTalking = true
                 sheruTalking = false
+                tts.speak(turn.line, turn.pitch)
+                val words = turn.line.trim().split("\\s+".toRegex()).size.coerceAtLeast(1)
+                delay(1400L + words * 550L)
             }
-            tts.speak(turn.line, turn.pitch)
-            val words = turn.line.trim().split("\\s+".toRegex()).size.coerceAtLeast(1)
-            delay(1400L + words * 550L)
             sheruTalking = false
             opponentTalking = false
             delay(500)
         }
-        // Sheru wins: dance, fanfare, coins.
+        // Sheru wins: dance, his voice clip, fanfare, coins.
         phase = "win"
         currentLine = "Billion trillion dollars! Sheru Bhai wins!"
         currentSpeaker = "sheru"
         sheruActionName = "Dance"
         sheruActionKey++
-        tts.speak("Billion trillion dollars! Sheru Bhai wins!", 1.5f)
+        playSheruVoice()
         sfx.playTaDa()
         onWin(1000)
     }
@@ -245,6 +272,7 @@ fun BoliScreen(
             ) {
                 IconButton(onClick = {
                     tts.stop()
+                    try { if (sheruVoice.isPlaying) sheruVoice.stop() } catch (_: Exception) { }
                     onBack()
                 }) {
                     Icon(
@@ -291,9 +319,7 @@ fun BoliScreen(
                         actionName = "",
                         actionKey = 0,
                         azimuthDeg = 0f,
-                        onModelAvailable = { sheruLoaded = it },
-                        showGlasses = true,
-                        showChain = true
+                        onModelAvailable = { sheruLoaded = it }
                     )
                     if (!sheruLoaded) {
                         Text(
@@ -370,9 +396,7 @@ fun BoliScreen(
                                 actionName = sheruActionName,
                                 actionKey = sheruActionKey,
                                 azimuthDeg = 0f,
-                                onModelAvailable = { sheruLoaded = it },
-                                showGlasses = true,
-                                showChain = true
+                                onModelAvailable = { sheruLoaded = it }
                             )
                             Text(
                                 text = "SHERU",
@@ -394,9 +418,7 @@ fun BoliScreen(
                                     actionKey = opponentActionKey,
                                     azimuthDeg = 0f,
                                     onModelAvailable = { opponentLoaded = it },
-                                    assetName = opponentAsset,
-                                    showGlasses = false,
-                                    showChain = false
+                                    assetName = opponentAsset
                                 )
                             }
                             Text(
@@ -503,6 +525,7 @@ fun BoliScreen(
                         Button(
                             onClick = {
                                 tts.stop()
+                                try { if (sheruVoice.isPlaying) sheruVoice.stop() } catch (_: Exception) { }
                                 onBack()
                             },
                             modifier = Modifier.weight(1f),
