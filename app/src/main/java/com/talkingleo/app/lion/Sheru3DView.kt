@@ -195,11 +195,16 @@ fun Sheru3DView(
             resourceLoader.loadResources(asset)
             // Centre the lion at the origin and scale his longest side
             // to exactly 1 metre, so the camera framing below always fits.
+            // Guard: a bad import can inflate the bounding box (extra
+            // nodes / animation extremes), which would shrink him to a
+            // dot. Sheru is ~1.05 m tall, so clamp to that when the box
+            // is implausibly large.
             val box = asset.boundingBox
             val c = box.center
             val he = box.halfExtent
             val longest = max(max(he[0], he[1]), he[2]) * 2f
-            val s = 1f / longest
+            val safeLongest = if (longest > 2.5f || longest <= 0f) 1.05f else longest
+            val s = 1f / safeLongest
             val m = FloatArray(16)
             Matrix.setIdentityM(m, 0)
             Matrix.scaleM(m, 0, s, s, s)
