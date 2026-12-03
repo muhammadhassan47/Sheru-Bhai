@@ -82,6 +82,14 @@ private class FilamentHolder {
     var activeAnimStartNanos: Long = 0L
     var wasTalking: Boolean = false
     var lastActionKey: Int = 0
+    // Toggleable accessories ("Glasses" and "GoldChain" nodes in the .glb):
+    // the entity plus its original local transform, so hiding just scales
+    // it to zero and showing restores it. Absent when the model has no
+    // such node — then the toggle is a harmless no-op.
+    var glassesEntity: Int = 0
+    var glassesTransform: FloatArray? = null
+    var chainEntity: Int = 0
+    var chainTransform: FloatArray? = null
 }
 
 /**
@@ -117,7 +125,15 @@ fun Sheru3DView(
     actionName: String,
     actionKey: Int,
     azimuthDeg: Float,
-    onModelAvailable: (Boolean) -> Unit
+    onModelAvailable: (Boolean) -> Unit,
+    // Which .glb in assets to load ("sheru.glb" by default). The Boli
+    // screen passes an opponent file here (tiger.glb, bear.glb, ...).
+    assetName: String = "sheru.glb",
+    // Toggleable accessories (nodes named "Glasses" / "GoldChain" in the
+    // .glb). Hidden by scaling the node to zero; harmless when the model
+    // has no such node.
+    showGlasses: Boolean = true,
+    showChain: Boolean = true
 ) {
     val context = LocalContext.current
     val holder = remember { FilamentHolder() }
@@ -127,12 +143,48 @@ fun Sheru3DView(
     val latestActionName = rememberUpdatedState(actionName)
     val latestActionKey = rememberUpdatedState(actionKey)
     val latestAvailable = rememberUpdatedState(onModelAvailable)
+    val latestShowGlasses = rememberUpdatedState(showGlasses)
+    val latestShowChain = rememberUpdatedState(showChain)
 
     fun reportLoad(ok: Boolean) {
         if (!holder.loadReported) {
             holder.loadReported = true
             latestAvailable.value(ok)
         }
+    }
+
+    // Shows or hides one accessory node: restore its original transform
+    // to show it, collapse it to zero size to hide it.
+    fun applyAccessoryVisibility() {
+        val engine = holder.engine ?: return
+        if (!holder.modelLoaded) return
+        val tm = engine.transformManager
+        fun apply(entity: Int, orig: FloatArray?, visible: Boolean) {
+            if (entity == 0 || orig == null) return
+            val inst = try { tm.getInstance(entity) } catch (_: Exception) { 0 }
+            if (inst == 0) return
+            try {
+                if (visible) {
+                    tm.setTransform(inst, orig)
+                } else {
+                    val zero = FloatArray(16)
+                    Matrix.setIdentityM(zero, 0)
+                    Matrix.scaleM(zero, 0, 0f, 0f, 0f)
+                    zero[12] = orig[12]
+                    zero[13] = orig[13]
+                    zero[14] = orig[14]
+                    tm.setTransform(inst, zero)
+                }
+            } catch (_: Exception) {
+            }
+        }
+        apply(holder.glassesEntity, holder.glassesTransform, latestShowGlasses.value)
+        apply(holder.chainEntity, holder.chainTransform, latestShowChain.value)
+    }
+
+    // Re-apply the accessory toggles whenever they change.
+    LaunchedEffect(showGlasses, showChain) {
+        applyAccessoryVisibility()
     }
 
     // Load sheru.glb once the Filament engine exists.
@@ -152,7 +204,7 @@ fun Sheru3DView(
         }
         val bytes = try {
             withContext(Dispatchers.IO) {
-                context.assets.open("sheru.glb").use { it.readBytes() }
+                context.assets.open(assetName).use { it.readBytes() }
             }
         } catch (_: Exception) {
             null
@@ -187,12 +239,34 @@ fun Sheru3DView(
             holder.animator = asset.instance.animator
             holder.animNames = (0 until (holder.animator?.animationCount ?: 0))
                 .mapNotNull { holder.animator?.getAnimationName(it) }
+            // Remember the accessory nodes ("Glasses", "GoldChain") and
+            // their original transforms, so the toggles can hide/show them.
+            fun storeAccessory(name: String): Pair<Int, FloatArray?> {
+                return try {
+                    val e = asset.getFirstEntityByName(name)
+                    if (e == 0) return 0 to null
+                    val inst = tm.getInstance(e)
+                    if (inst == 0) return 0 to null
+                    val mat = FloatArray(16)
+                    tm.getTransform(inst, mat)
+                    e to mat
+                } catch (_: Exception) {
+                    0 to null
+                }
+            }
+            val (gEnt, gMat) = storeAccessory("Glasses")
+            holder.glassesEntity = gEnt
+            holder.glassesTransform = gMat
+            val (cEnt, cMat) = storeAccessory("GoldChain")
+            holder.chainEntity = cEnt
+            holder.chainTransform = cMat
             holder.modelLoaded = true
             true
         } catch (_: Exception) {
             false
         }
         if (!alive) return@LaunchedEffect
+        if (ok) applyAccessoryVisibility()
         reportLoad(ok)
     }
 

@@ -154,7 +154,9 @@ private fun CoinsPill(coins: Int) {
             Text("$", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF4E342E))
         }
         Spacer(modifier = Modifier.width(6.dp))
-        Text("$coins", fontWeight = FontWeight.Bold, color = Color.White)
+        // Sheru Bhai is a billion-trillionaire: the pill shows his
+        // fortune, not a plain coin count.
+        Text("10M Billion Trillion", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
     }
 }
 
@@ -235,6 +237,10 @@ fun TalkingScreen() {
     var actionKey by remember { mutableIntStateOf(0) }
     var manualTalking by remember { mutableStateOf(false) }
     var nextTapIsDance by remember { mutableStateOf(false) }
+    // Boli battle game + toggleable accessories (glasses, gold chain).
+    var showBoli by remember { mutableStateOf(false) }
+    var showGlasses by remember { mutableStateOf(true) }
+    var showChain by remember { mutableStateOf(true) }
     // Camera orbit for the 3D lion: drag left/right to spin him around.
     var azimuthDeg by remember { mutableStateOf(0f) }
     var showRotateHint by remember { mutableStateOf(false) }
@@ -385,7 +391,6 @@ fun TalkingScreen() {
                 say("Oye! My tail is not a toy!", pitch = 1.5f)
             }
             Reaction.GENERIC -> {
-                soundEffects.playPop()
                 actionName = "Wave"
                 actionKey++
             }
@@ -395,21 +400,18 @@ fun TalkingScreen() {
 
     fun triggerWave() {
         manualTalking = false
-        soundEffects.playPop()
         actionName = "Wave"
         actionKey++
     }
 
     fun triggerDance() {
         manualTalking = false
-        soundEffects.playTaDa()
         actionName = "Dance"
         actionKey++
     }
 
     fun toggleTalkingAnim() {
         manualTalking = !manualTalking
-        soundEffects.playPop()
     }
 
     fun beginRecording() {
@@ -645,7 +647,9 @@ fun TalkingScreen() {
                 actionName = actionName,
                 actionKey = actionKey,
                 azimuthDeg = azimuthDeg,
-                onModelAvailable = { model3DLoaded = it }
+                onModelAvailable = { model3DLoaded = it },
+                showGlasses = showGlasses,
+                showChain = showChain
             )
         }
 
@@ -686,12 +690,41 @@ fun TalkingScreen() {
                 .statusBarsPadding()
                 .padding(start = 12.dp, end = 12.dp, top = 8.dp)
         ) {
-            // Top bar: coins only, on the right.
+            // Top bar: accessory toggles on the left, coins on the right.
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // Glasses toggle.
+                    Button(
+                        onClick = { showGlasses = !showGlasses },
+                        shape = RoundedCornerShape(20.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (showGlasses) Color(0xFFFFD54F) else Color.Black.copy(alpha = 0.55f),
+                            contentColor = if (showGlasses) Color(0xFF4E342E) else Color.White
+                        )
+                    ) {
+                        Text("Glasses", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    }
+                    // Gold chain toggle.
+                    Button(
+                        onClick = { showChain = !showChain },
+                        shape = RoundedCornerShape(20.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (showChain) Color(0xFFFFD54F) else Color.Black.copy(alpha = 0.55f),
+                            contentColor = if (showChain) Color(0xFF4E342E) else Color.White
+                        )
+                    ) {
+                        Text("Chain", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    }
+                }
                 CoinsPill(coins)
             }
 
@@ -816,6 +849,22 @@ fun TalkingScreen() {
 
             Spacer(modifier = Modifier.height(10.dp))
 
+            // Start Boli: opens the bidding battle arena.
+            Button(
+                onClick = { showBoli = true },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                contentPadding = PaddingValues(vertical = 10.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFFFFD54F),
+                    contentColor = Color(0xFF4E342E)
+                )
+            ) {
+                Text("Start Boli", fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
             // Microphone (talk-back): tap, talk, tap again — he repeats you.
             Button(
                 onClick = ::onMicClick,
@@ -925,6 +974,17 @@ fun TalkingScreen() {
                 }
             }
         }
+    }
+
+    // Boli battle arena: full-screen overlay on top of home.
+    if (showBoli) {
+        BoliScreen(
+            onBack = { showBoli = false },
+            onWin = { amount ->
+                coins += amount
+                saveCoins()
+            }
+        )
     }
 
     // Rename dialog.
