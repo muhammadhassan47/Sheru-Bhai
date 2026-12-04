@@ -1,6 +1,7 @@
 package com.talkingleo.app.ui
 
 import android.content.Context
+import android.content.Intent
 import android.content.res.AssetFileDescriptor
 import android.media.MediaPlayer
 import androidx.activity.compose.BackHandler
@@ -45,6 +46,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +54,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -64,6 +67,7 @@ import com.talkingleo.app.audio.SoundEffects
 import com.talkingleo.app.audio.TtsManager
 import com.talkingleo.app.lion.Sheru3DView
 import kotlinx.coroutines.delay
+import kotlin.random.Random
 
 /** One bidding opponent. [assetFile] is the .glb in assets; until the real
  *  file arrives the battle uses sheru.glb as a stand-in. */
@@ -138,6 +142,29 @@ private fun generateBoliTurns(opponent: BoliOpponent): List<BoliTurn> {
     )
 }
 
+/** Power multiplier from the power meter: 0–33 = x1, 34–66 = x2, 67–100 = x5. */
+private fun powerMultiplier(power: Float): Int = when {
+    power >= 67f -> 5
+    power >= 34f -> 2
+    else -> 1
+}
+
+/** One mystery-box prize on the win screen. */
+private data class MysteryPrize(
+    val kind: String, // "coins", "voice", "trophy"
+    val displayText: String,
+    val coins: Int = 0,
+)
+
+/** Extra Sheru lines the mystery box can make him say (via TTS). */
+private val MysteryVoiceLines = listOf(
+    "Sheru Bhai is the richest lion in the whole world!",
+    "Billion trillion dollars, baby! Nobody beats Sheru!",
+    "I am the king of the arena! Bow down!",
+    "Sheru Bhai wins again! What a surprise!",
+    "My gold, my rules! Ha ha ha!",
+)
+
 /** Returns the opponent's .glb when it is in assets, else sheru.glb as a stand-in. */
 private fun resolveOpponentAsset(context: Context, file: String): String {
     return try {
@@ -160,8 +187,11 @@ private fun BidderVisualFrame(
     accentColor: Color,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
+    crown: Boolean = false,
     content: @Composable () -> Unit,
 ) {
+    // Name plate under the fighter (a small crown on Sheru's plate).
+    val displayName = (if (crown) "👑 " else "") + name
     Box(
         modifier = modifier
             .padding(horizontal = 3.dp, vertical = if (compact) 0.dp else 2.dp)
@@ -220,7 +250,7 @@ private fun BidderVisualFrame(
                 )
             }
             Text(
-                text = if (isBidding) "$name • BIDDING" else name,
+                text = if (isBidding) "$displayName • BIDDING" else displayName,
                 color = if (isBidding) Color(0xFF4E342E) else Color.White,
                 fontSize = if (compact) 11.sp else 12.sp,
                 fontWeight = FontWeight.Bold,
@@ -324,7 +354,9 @@ fun BoliScreen(
         onBack()
     }
 
-    BackHandler { exitBoli() }
+    BackHandler {
+        if (showTrophyRoom) showTrophyRoom = false else exitBoli()
+    }
 
     var phase by remember { mutableStateOf("pick") } // "pick", "battle", "win"
     var selectedArena by remember { mutableStateOf(BoliArena.ROYAL) }
@@ -347,6 +379,19 @@ fun BoliScreen(
     var sheruLoaded by remember { mutableStateOf(false) }
     var opponentLoaded by remember { mutableStateOf(false) }
     var isPaused by remember { mutableStateOf(false) }
+    // Tap-to-power: meter 0–100, filled by tapping POWER, drains slowly.
+    var powerMeter by remember { mutableFloatStateOf(0f) }
+    // Multiplier locked in at the moment Sheru wins (x1 / x2 / x5).
+    var winMultiplier by remember { mutableIntStateOf(1) }
+    // Final winning bid ("900 Billion Trillion") for the share text.
+    var finalBid by remember { mutableStateOf("") }
+    // Trophies newly won in this battle, shown on the win screen.
+    var wonTrophies by remember { mutableStateOf<List<TrophyItem>>(emptyList()) }
+    // Mystery box on the win screen: which box was picked + what it held.
+    var mysteryPicked by remember { mutableStateOf<Int?>(null) }
+    var mysteryPrize by remember { mutableStateOf<MysteryPrize?>(null) }
+    // Trophy Room overlay, opened from the pick screen.
+    var showTrophyRoom by remember { mutableStateOf(false) }
 
     fun startBattle(opponent: BoliOpponent) {
         selectedOpponent = opponent
@@ -361,8 +406,48 @@ fun BoliScreen(
         currentBid = ""
         currentLine = ""
         currentSpeaker = ""
+        powerMeter = 0f
+        winMultiplier = 1
+        finalBid = ""
+        wonTrophies = emptyList()
+        mysteryPicked = null
+        mysteryPrize = null
         phase = "battle"
         battleKey++
+    }
+
+    /** Opens one of the 3 mystery boxes on the win screen and applies the prize. */
+    fun pickMysteryBox(index: Int) {
+        if (mysteryPicked != null) return
+        mysteryPicked = index
+        val roll = Random.nextInt(100)
+        when {
+            roll < 50 -> {
+                val coins = listOf(500, 1000, 2500).random()
+                onWin(coins)
+                mysteryPrize = MysteryPrize("coins", "🪙 +$coins coins!", coins)
+            }
+            roll < 75 -> {
+                val line = MysteryVoiceLines.random()
+                try { tts.speak(line, 1.5f) } catch (_: Exception) { }
+                mysteryPrize = MysteryPrize("voice", "🎤 Sheru says: \"$line\"")
+            }
+            else -> {
+                val trophy = TrophyRoomRepository.awardRandomRareOrLegendary(context)
+                if (trophy != null) {
+                    mysteryPrize = MysteryPrize(
+                        "trophy",
+                        "🏆 ${trophy.title} (${trophy.rarity.label}) — added to your Trophy Room!"
+                    )
+                } else {
+                    onWin(1000)
+                    mysteryPrize = MysteryPrize(
+                        "coins",
+                        "🪙 +1000 coins! (Trophy Room complete!)"
+                    )
+                }
+            }
+        }
     }
 
     // Scripted battle with shuffled Sheru & Tiger voice clips, random
@@ -457,6 +542,11 @@ fun BoliScreen(
             phase = "win"
             currentLine = "${turns.last().bid} dollars! Sheru Bhai wins!"
             currentSpeaker = "sheru"
+            finalBid = turns.last().bid
+            // Power multiplier from the meter at the moment of winning,
+            // applied on top of the base 1000 coins.
+            winMultiplier = powerMultiplier(powerMeter)
+            val coinsWon = 1000 * winMultiplier
             sheruActionName = "Salsa"
             sheruActionKey++
             opponentActionName = "Sad_Idle"
@@ -467,12 +557,30 @@ fun BoliScreen(
                 sfx.playCashRain()
                 sfx.playTaDa()
             } catch (_: Exception) { }
-            onWin(1000)
+            // Trophy awards: the auction item just won + one weighted random
+            // bonus trophy (legendary drops less often).
+            val newTrophies = mutableListOf<TrophyItem>()
+            TrophyRoomRepository.addWon(context, selectedAuctionItem.trophyId)
+                ?.let { newTrophies += it }
+            TrophyRoomRepository.awardRandomUnowned(context)
+                ?.let { newTrophies += it }
+            wonTrophies = newTrophies
+            onWin(coinsWon)
         } catch (_: Exception) {
             stopAllAudio()
             sheruTalking = false
             opponentTalking = false
             phase = "pick"
+        }
+    }
+
+    // Power meter slowly drains during the battle while the player is not tapping.
+    LaunchedEffect(phase) {
+        while (phase == "battle") {
+            delay(100)
+            if (!isPaused) {
+                powerMeter = (powerMeter - 1f).coerceAtLeast(0f)
+            }
         }
     }
 
@@ -545,6 +653,42 @@ fun BoliScreen(
                             maxLines = 1
                         )
                     }
+                }
+            }
+
+            // "Billion Trillion" bid ticker: current bid in large gold text
+            // during the battle.
+            if (phase == "battle" && currentBid.isNotBlank()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 4.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color.Black.copy(alpha = 0.62f))
+                        .border(
+                            1.5.dp,
+                            Color(0xFFFFD54F).copy(alpha = 0.8f),
+                            RoundedCornerShape(14.dp)
+                        )
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = "👑 BILLION TRILLION",
+                        color = Color(0xFFFFD54F),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = currentBid,
+                        color = Color(0xFFFFD54F),
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1
+                    )
                 }
             }
 
@@ -711,6 +855,27 @@ fun BoliScreen(
                                 }
                             }
                         }
+
+                        // Trophy Room: how many of the 20 trophies Sheru has won.
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Button(
+                            onClick = { showTrophyRoom = true },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFFFFD54F),
+                                contentColor = Color(0xFF4E342E)
+                            )
+                        ) {
+                            Text(
+                                text = "🏆 Trophy Room (${TrophyRoomRepository.ownedCount(context)}/${AllTrophies.size})",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp,
+                                maxLines = 1
+                            )
+                        }
                     }
                 }
 
@@ -798,6 +963,30 @@ fun BoliScreen(
                 @Composable
                 fun BattleStage(modifier: Modifier = Modifier) {
                     Box(modifier = modifier) {
+                        // Glowing golden stage floor under both fighters.
+                        StageFloorRing(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .height(if (isLandscape) 90.dp else 120.dp)
+                        )
+
+                        // Subtle dark gradient at the top and bottom so HUD
+                        // text stays readable over bright arena art. It sits
+                        // behind the 3D models, so they stay bright.
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        0.0f to Color.Black.copy(alpha = 0.30f),
+                                        0.20f to Color.Transparent,
+                                        0.78f to Color.Transparent,
+                                        1.0f to Color.Black.copy(alpha = 0.38f)
+                                    )
+                                )
+                        )
+
                         // Prize pedestal in the center background behind both 3D models.
                         BackgroundAuctionPrize(
                             item = selectedAuctionItem,
@@ -812,11 +1001,12 @@ fun BoliScreen(
                                 .padding(horizontal = 6.dp, vertical = if (isLandscape) 0.dp else 4.dp)
                         ) {
                             BidderVisualFrame(
-                                name = "SHERU",
+                                name = "SHERU BHAI",
                                 isBidding = phase == "battle" && sheruTalking,
                                 bidText = currentBid,
                                 accentColor = Color(0xFFFFD54F),
                                 compact = isLandscape,
+                                crown = true,
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Sheru3DView(
@@ -855,6 +1045,25 @@ fun BoliScreen(
                                         cameraTargetY = stageTargetY
                                     )
                                 }
+                            }
+                        }
+
+                        // Golden VS badge between the two fighters during the battle.
+                        if (phase == "battle" && !showVs) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.Center)
+                                    .size(58.dp)
+                                    .background(Color(0xFFFFD54F), CircleShape)
+                                    .border(3.dp, Color(0xFFB8860B), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "VS",
+                                    color = Color(0xFF4E342E),
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
                             }
                         }
 
@@ -970,6 +1179,174 @@ fun BoliScreen(
                     }
                 }
 
+                @Composable
+                fun PowerUpPanel(modifier: Modifier = Modifier) {
+                    val mult = powerMultiplier(powerMeter)
+                    Column(
+                        modifier = modifier,
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "⚡ POWER",
+                                color = Color(0xFFFFD54F),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(14.dp)
+                                    .clip(RoundedCornerShape(7.dp))
+                                    .background(Color.Black.copy(alpha = 0.55f))
+                                    .border(
+                                        1.dp,
+                                        Color(0xFFFFD54F).copy(alpha = 0.6f),
+                                        RoundedCornerShape(7.dp)
+                                    )
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth((powerMeter / 100f).coerceIn(0f, 1f))
+                                        .fillMaxHeight()
+                                        .background(
+                                            Brush.horizontalGradient(
+                                                listOf(
+                                                    Color(0xFFFFD54F),
+                                                    Color(0xFFFF8F00)
+                                                )
+                                            ),
+                                            RoundedCornerShape(7.dp)
+                                        )
+                                )
+                            }
+                            Text(
+                                text = "x$mult",
+                                color = Color(0xFFFFD54F),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1
+                            )
+                        }
+                        Button(
+                            onClick = {
+                                powerMeter = (powerMeter + 8f).coerceAtMost(100f)
+                            },
+                            shape = RoundedCornerShape(20.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFFFFD54F),
+                                contentColor = Color(0xFF4E342E)
+                            )
+                        ) {
+                            Text(
+                                text = "⚡ TAP TO POWER UP!",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+
+                @Composable
+                fun MysteryBoxPanel(modifier: Modifier = Modifier) {
+                    Column(
+                        modifier = modifier,
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = "🎁 MYSTERY BOX — pick one!",
+                            color = Color(0xFFFFD54F),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            for (i in 0..2) {
+                                val picked = mysteryPicked == i
+                                Box(
+                                    modifier = Modifier
+                                        .size(72.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(
+                                            if (mysteryPicked == null || picked) Color(0xFFFFD54F)
+                                            else Color.Black.copy(alpha = 0.5f)
+                                        )
+                                        .border(
+                                            2.dp,
+                                            Color(0xFFB8860B),
+                                            RoundedCornerShape(14.dp)
+                                        )
+                                        .clickable(enabled = mysteryPicked == null) {
+                                            pickMysteryBox(i)
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = if (picked) "🎉" else "🎁",
+                                        fontSize = 30.sp
+                                    )
+                                }
+                                if (i < 2) Spacer(modifier = Modifier.width(10.dp))
+                            }
+                        }
+                        if (mysteryPrize != null) {
+                            Text(
+                                text = mysteryPrize!!.displayText,
+                                color = Color.White,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                }
+
+                @Composable
+                fun ShareVictoryButton(modifier: Modifier = Modifier) {
+                    Button(
+                        onClick = {
+                            val text =
+                                "Sheru Bhai just won the ${selectedAuctionItem.title} " +
+                                    "for $finalBid dollars! 🦁👑 Can you beat him in Boli?"
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, text)
+                            }
+                            try {
+                                context.startActivity(
+                                    Intent.createChooser(intent, "Share Sheru's victory")
+                                )
+                            } catch (_: Exception) {
+                            }
+                        },
+                        modifier = modifier,
+                        shape = RoundedCornerShape(20.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF43A047),
+                            contentColor = Color.White
+                        )
+                    ) {
+                        Text(
+                            text = "📣 Share victory",
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                    }
+                }
+
                 fun resetForPlayAgain() {
                     stopAllAudio()
                     isPaused = false
@@ -984,6 +1361,12 @@ fun BoliScreen(
                     currentSpeaker = ""
                     sheruActionName = ""
                     opponentActionName = ""
+                    powerMeter = 0f
+                    winMultiplier = 1
+                    finalBid = ""
+                    wonTrophies = emptyList()
+                    mysteryPicked = null
+                    mysteryPrize = null
                 }
 
                 if (isLandscape) {
@@ -1005,6 +1388,7 @@ fun BoliScreen(
                             modifier = Modifier
                                 .weight(0.95f)
                                 .fillMaxHeight()
+                                .verticalScroll(rememberScrollState())
                                 .padding(end = 12.dp, top = 4.dp, bottom = 10.dp)
                                 .clip(RoundedCornerShape(20.dp))
                                 .background(Color.Black.copy(alpha = 0.52f))
@@ -1031,13 +1415,39 @@ fun BoliScreen(
                                         maxLines = 1
                                     )
                                 }
+                                if (winMultiplier > 1) {
+                                    Box(
+                                        modifier = Modifier
+                                            .background(Color(0xFFFFD54F), RoundedCornerShape(12.dp))
+                                            .padding(horizontal = 12.dp, vertical = 4.dp)
+                                    ) {
+                                        Text(
+                                            text = "⚡ POWER x$winMultiplier!",
+                                            color = Color(0xFF4E342E),
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
                                 Text(
-                                    text = "+1000 coins! ${selectedAuctionItem.title} is Sheru's!",
+                                    text = "+${1000 * winMultiplier} coins! ${selectedAuctionItem.title} is Sheru's!",
                                     color = Color(0xFFFFD54F),
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
                                     textAlign = TextAlign.Center
                                 )
+                                if (wonTrophies.isNotEmpty()) {
+                                    Text(
+                                        text = "🏆 New: " + wonTrophies.joinToString(", ") { it.title },
+                                        color = Color.White,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                                MysteryBoxPanel(modifier = Modifier.fillMaxWidth())
+                                ShareVictoryButton(modifier = Modifier.fillMaxWidth())
                             } else if (currentBid.isNotBlank()) {
                                 Box(
                                     modifier = Modifier
@@ -1056,9 +1466,13 @@ fun BoliScreen(
                                 }
                             }
 
+                            if (phase == "battle") {
+                                PowerUpPanel(modifier = Modifier.fillMaxWidth())
+                            }
+
                             SpokenBidBanner(modifier = Modifier.fillMaxWidth())
 
-                            Spacer(modifier = Modifier.weight(1f))
+                            Spacer(modifier = Modifier.height(8.dp))
 
                             if (phase == "win") {
                                 Button(
@@ -1103,13 +1517,56 @@ fun BoliScreen(
                     )
 
                     if (phase == "win") {
-                        Text(
-                            text = "+1000 coins! ${selectedAuctionItem.title} is Sheru's!",
-                            color = Color(0xFFFFD54F),
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth()
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            if (winMultiplier > 1) {
+                                Box(
+                                    modifier = Modifier
+                                        .background(Color(0xFFFFD54F), RoundedCornerShape(12.dp))
+                                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                                ) {
+                                    Text(
+                                        text = "⚡ POWER x$winMultiplier!",
+                                        color = Color(0xFF4E342E),
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                            Text(
+                                text = "+${1000 * winMultiplier} coins! ${selectedAuctionItem.title} is Sheru's!",
+                                color = Color(0xFFFFD54F),
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            if (wonTrophies.isNotEmpty()) {
+                                Text(
+                                    text = "🏆 New: " + wonTrophies.joinToString(", ") { it.title },
+                                    color = Color.White,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                        MysteryBoxPanel(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 8.dp)
+                        )
+                        ShareVictoryButton(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp)
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                         Row(
@@ -1143,6 +1600,11 @@ fun BoliScreen(
                         }
                         Spacer(modifier = Modifier.height(12.dp))
                     } else {
+                        PowerUpPanel(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 4.dp)
+                        )
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1154,6 +1616,11 @@ fun BoliScreen(
                     }
                 }
             }
+        }
+
+        // Trophy Room overlay, opened from the pick screen.
+        if (showTrophyRoom) {
+            TrophyRoomScreen(onBack = { showTrophyRoom = false })
         }
     }
 }

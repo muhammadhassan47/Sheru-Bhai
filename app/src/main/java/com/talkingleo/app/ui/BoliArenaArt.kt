@@ -26,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -59,10 +60,12 @@ enum class BoliAuctionItem(
     val title: String,
     val accent: Color,
     @DrawableRes val imageRes: Int,
+    /** Trophy Room id for this item (see AllTrophies in TrophyRoomScreen). */
+    val trophyId: String,
 ) {
-    GOLD_STONE("24K Gold Stone", Color(0xFFFFD54F), R.drawable.boli_item_gold_stone),
-    DIAMOND_CROWN("Diamond Crown", Color(0xFF80DEEA), R.drawable.boli_item_diamond_crown),
-    MARS_RUBY("Mars Ruby Meteor", Color(0xFFFF5252), R.drawable.boli_item_mars_ruby),
+    GOLD_STONE("24K Gold Stone", Color(0xFFFFD54F), R.drawable.boli_item_gold_stone, "gold_stone"),
+    DIAMOND_CROWN("Diamond Crown", Color(0xFF80DEEA), R.drawable.boli_item_diamond_crown, "diamond_crown"),
+    MARS_RUBY("Mars Ruby Meteor", Color(0xFFFF5252), R.drawable.boli_item_mars_ruby, "mars_ruby"),
 }
 
 /** Full-screen backdrop for the selected [arena]. */
@@ -168,6 +171,51 @@ fun BackgroundAuctionPrize(
             modifier = Modifier
                 .background(Color.Black.copy(alpha = 0.52f), RoundedCornerShape(10.dp))
                 .padding(horizontal = 8.dp, vertical = 2.dp)
+        )
+    }
+}
+
+/** Glowing golden ring / stage floor under both fighters in the battle. */
+@Composable
+fun StageFloorRing(modifier: Modifier = Modifier) {
+    val pulse = rememberInfiniteTransition(label = "stage_ring")
+    val glow by pulse.animateFloat(
+        initialValue = 0.55f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1400, easing = LinearEasing), RepeatMode.Reverse),
+        label = "glow"
+    )
+    Canvas(modifier = modifier) {
+        val cx = size.width / 2f
+        val cy = size.height * 0.62f
+        val rx = size.width * 0.48f
+        val ry = size.height * 0.30f
+        // Soft golden glow under the ring.
+        drawOval(
+            brush = Brush.radialGradient(
+                listOf(
+                    Color(0xFFFFD54F).copy(alpha = 0.35f * glow),
+                    Color.Transparent
+                ),
+                center = Offset(cx, cy),
+                radius = rx
+            ),
+            topLeft = Offset(cx - rx, cy - ry),
+            size = Size(rx * 2f, ry * 2f)
+        )
+        // Outer golden ring.
+        drawOval(
+            color = Color(0xFFFFD54F).copy(alpha = 0.85f),
+            topLeft = Offset(cx - rx, cy - ry),
+            size = Size(rx * 2f, ry * 2f),
+            style = Stroke(width = 5f)
+        )
+        // Inner ring.
+        drawOval(
+            color = Color(0xFFFFECB3).copy(alpha = 0.5f),
+            topLeft = Offset(cx - rx * 0.82f, cy - ry * 0.82f),
+            size = Size(rx * 1.64f, ry * 1.64f),
+            style = Stroke(width = 3f)
         )
     }
 }

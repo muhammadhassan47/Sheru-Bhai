@@ -1,0 +1,317 @@
+package com.talkingleo.app.ui
+
+import android.content.Context
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlin.random.Random
+
+/** Rarity of a trophy. [weight] controls the random drop chance — a lower
+ *  weight means it drops less often (legendary is the rarest). */
+enum class TrophyRarity(
+    val label: String,
+    val color: Color,
+    val weight: Int,
+) {
+    COMMON("Common", Color(0xFF9E9E9E), 10),
+    RARE("Rare", Color(0xFF42A5F5), 4),
+    LEGENDARY("Legendary", Color(0xFFFFD54F), 1),
+}
+
+data class TrophyItem(
+    val id: String,
+    val title: String,
+    val emoji: String,
+    val rarity: TrophyRarity,
+)
+
+/** The full 20-trophy collection. The three auction items (Gold Stone,
+ *  Diamond Crown, Mars Ruby) and the five arenas are in here, plus more
+ *  luxury prizes so there is always something left to win. */
+val AllTrophies = listOf(
+    // Common (10)
+    TrophyItem("gold_stone", "24K Gold Stone", "🪨", TrophyRarity.COMMON),
+    TrophyItem("golden_coin", "Golden Coin", "🪙", TrophyRarity.COMMON),
+    TrophyItem("million_bill", "Million Dollar Bill", "💵", TrophyRarity.COMMON),
+    TrophyItem("golden_mic", "Golden Microphone", "🎤", TrophyRarity.COMMON),
+    TrophyItem("golden_shoe", "Golden Shoe", "👞", TrophyRarity.COMMON),
+    TrophyItem("champion_medal", "Champion Medal", "🥇", TrophyRarity.COMMON),
+    TrophyItem("golden_sunglasses", "Golden Sunglasses", "🕶️", TrophyRarity.COMMON),
+    TrophyItem("royal_arena", "Royal Arena", "🏟️", TrophyRarity.COMMON),
+    TrophyItem("mars_arena", "Mars Arena", "🪐", TrophyRarity.COMMON),
+    TrophyItem("jupiter_arena", "Jupiter Arena", "🌕", TrophyRarity.COMMON),
+    // Rare (6)
+    TrophyItem("diamond_crown", "Diamond Crown", "👑", TrophyRarity.RARE),
+    TrophyItem("mars_ruby", "Mars Ruby Meteor", "💎", TrophyRarity.RARE),
+    TrophyItem("emerald_scepter", "Emerald Scepter", "🔱", TrophyRarity.RARE),
+    TrophyItem("futuristic_arena", "Futuristic Arena", "🛸", TrophyRarity.RARE),
+    TrophyItem("diamond_vault", "Diamond Vault", "💠", TrophyRarity.RARE),
+    TrophyItem("golden_guitar", "Golden Guitar", "🎸", TrophyRarity.RARE),
+    // Legendary (4)
+    TrophyItem("golden_lion_statue", "Golden Lion Statue", "🦁", TrophyRarity.LEGENDARY),
+    TrophyItem("billionaire_yacht", "Billionaire Yacht", "🛥️", TrophyRarity.LEGENDARY),
+    TrophyItem("golden_jet", "Golden Jet", "✈️", TrophyRarity.LEGENDARY),
+    TrophyItem("trillion_trophy", "Trillion Trophy", "🏆", TrophyRarity.LEGENDARY),
+)
+
+/**
+ * Persistent trophy collection, stored in SharedPreferences so wins survive
+ * app restarts. One small object, no database needed.
+ */
+object TrophyRoomRepository {
+    private const val PREFS = "sheru_trophy_room"
+    private const val KEY_OWNED = "owned_ids"
+
+    fun ownedIds(context: Context): Set<String> {
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getStringSet(KEY_OWNED, emptySet()) ?: emptySet()
+    }
+
+    fun ownedCount(context: Context): Int = ownedIds(context).size
+
+    /** Adds [id] to the collection. Returns the item if it was newly added,
+     *  null if it was already owned or the id is unknown. */
+    fun addWon(context: Context, id: String): TrophyItem? {
+        val item = AllTrophies.find { it.id == id } ?: return null
+        val owned = ownedIds(context).toMutableSet()
+        if (!owned.add(id)) return null
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putStringSet(KEY_OWNED, owned)
+            .apply()
+        return item
+    }
+
+    /** Weighted random pick among UNOWNED trophies (legendary drops less
+     *  often). Awards it and returns it, or null when the room is complete. */
+    fun awardRandomUnowned(context: Context): TrophyItem? {
+        val owned = ownedIds(context)
+        val candidates = AllTrophies.filter { it.id !in owned }
+        if (candidates.isEmpty()) return null
+        val totalWeight = candidates.sumOf { it.rarity.weight }
+        var roll = Random.nextInt(totalWeight)
+        for (item in candidates) {
+            roll -= item.rarity.weight
+            if (roll < 0) {
+                addWon(context, item.id)
+                return item
+            }
+        }
+        val fallback = candidates.last()
+        addWon(context, fallback.id)
+        return fallback
+    }
+
+    /** Weighted random pick among unowned RARE or LEGENDARY trophies only
+     *  (for the mystery box). Awards it and returns it, or null if none left. */
+    fun awardRandomRareOrLegendary(context: Context): TrophyItem? {
+        val owned = ownedIds(context)
+        val candidates = AllTrophies.filter {
+            it.id !in owned && it.rarity != TrophyRarity.COMMON
+        }
+        if (candidates.isEmpty()) return null
+        val totalWeight = candidates.sumOf { it.rarity.weight }
+        var roll = Random.nextInt(totalWeight)
+        for (item in candidates) {
+            roll -= item.rarity.weight
+            if (roll < 0) {
+                addWon(context, item.id)
+                return item
+            }
+        }
+        val fallback = candidates.last()
+        addWon(context, fallback.id)
+        return fallback
+    }
+}
+
+/** Full-screen Trophy Room: progress ("7/20 trophies") plus a grid of trophy
+ *  cards, owned ones in full colour and locked ones greyed out. */
+@Composable
+fun TrophyRoomScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val owned = TrophyRoomRepository.ownedIds(context)
+    val total = AllTrophies.size
+
+    BackHandler { onBack() }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF1A1210))
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(14.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .background(Color(0xFFFFD54F), CircleShape)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back",
+                        tint = Color(0xFF4E342E),
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = "🏆 Trophy Room",
+                    color = Color(0xFFFFD54F),
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Text(
+                text = "${owned.size}/$total trophies",
+                color = Color.White,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            // Progress bar (plain Boxes: no version-sensitive API).
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(10.dp)
+                    .clip(RoundedCornerShape(5.dp))
+                    .background(Color.White.copy(alpha = 0.18f))
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(if (total > 0) owned.size.toFloat() / total.toFloat() else 0f)
+                        .fillMaxHeight()
+                        .background(Color(0xFFFFD54F), RoundedCornerShape(5.dp))
+                )
+            }
+            Text(
+                text = if (owned.size >= total) {
+                    "🎉 Collection complete! You are a true Billion Trillionaire!"
+                } else {
+                    "Win Boli battles to collect them all!"
+                },
+                color = Color.White.copy(alpha = 0.75f),
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 6.dp)
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                items(AllTrophies) { trophy ->
+                    val isOwned = trophy.id in owned
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(
+                                if (isOwned) Color(0xFF2D1F16) else Color.Black.copy(alpha = 0.45f)
+                            )
+                            .border(
+                                width = 1.5.dp,
+                                color = if (isOwned) trophy.rarity.color
+                                else Color.Gray.copy(alpha = 0.4f),
+                                shape = RoundedCornerShape(16.dp)
+                            )
+                            .padding(12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = trophy.emoji,
+                                fontSize = 34.sp,
+                                modifier = Modifier.alpha(if (isOwned) 1f else 0.35f)
+                            )
+                            Text(
+                                text = trophy.title,
+                                color = if (isOwned) Color.White else Color.Gray,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center,
+                                maxLines = 2
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .background(
+                                        trophy.rarity.color.copy(
+                                            alpha = if (isOwned) 1f else 0.45f
+                                        ),
+                                        RoundedCornerShape(8.dp)
+                                    )
+                                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = trophy.rarity.label,
+                                    color = Color(0xFF3E2723),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1
+                                )
+                            }
+                            Text(
+                                text = if (isOwned) "✅ Owned" else "🔒 Locked",
+                                color = if (isOwned) Color(0xFF81C784) else Color.Gray,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
