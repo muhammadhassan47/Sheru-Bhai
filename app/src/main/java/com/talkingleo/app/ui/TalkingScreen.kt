@@ -13,6 +13,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -39,7 +40,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -293,6 +294,8 @@ fun TalkingScreen() {
     var nextTapIsDance by remember { mutableStateOf(false) }
     // Boli battle game.
     var showBoli by remember { mutableStateOf(false) }
+    // Trophy Room overlay, opened from the Home screen.
+    var showTrophyRoom by remember { mutableStateOf(false) }
     // Camera orbit for the 3D lion: drag left/right to spin him around.
     var azimuthDeg by remember { mutableStateOf(0f) }
     var danceKey by remember { mutableIntStateOf(0) }
@@ -1112,7 +1115,15 @@ fun TalkingScreen() {
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
-                            items(galleryItems) { item ->
+                            itemsIndexed(galleryItems) { index, item ->
+                                // Only the first car / first house is open.
+                                // The rest stay locked until a Boli win unlocks
+                                // the next one (cars first, then houses).
+                                val isUnlocked = if (currentTab == "Cars") {
+                                    CollectionUnlockRepository.isCarUnlocked(context, index)
+                                } else {
+                                    CollectionUnlockRepository.isHouseUnlocked(context, index)
+                                }
                                 Column(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(16.dp))
@@ -1122,19 +1133,51 @@ fun TalkingScreen() {
                                             Color(0xFFFFD54F).copy(alpha = 0.2f),
                                             RoundedCornerShape(16.dp)
                                         )
-                                        .clickable {
-                                            soundEffects.playCoin()
-                                            galleryBanner = "${item.title} • ${item.priceTag}"
-                                        }
+                                        .then(
+                                            if (isUnlocked) {
+                                                Modifier.clickable {
+                                                    soundEffects.playCoin()
+                                                    galleryBanner = "${item.title} • ${item.priceTag}"
+                                                }
+                                            } else Modifier
+                                        )
                                         .padding(bottom = 10.dp)
                                 ) {
-                                    LuxuryGalleryArtwork(
-                                        item = item,
+                                    Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .aspectRatio(if (isLandscape) 0.68f else 0.62f)
                                             .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
-                                    )
+                                    ) {
+                                        LuxuryGalleryArtwork(
+                                            item = item,
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .alpha(if (isUnlocked) 1f else 0.45f)
+                                        )
+                                        if (!isUnlocked) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .background(Color.Black.copy(alpha = 0.5f)),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Column(
+                                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                                ) {
+                                                    Text(text = "🔒", fontSize = 34.sp)
+                                                    Text(
+                                                        text = "Win Boli to unlock",
+                                                        color = Color(0xFFFFD54F),
+                                                        fontSize = 13.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        textAlign = TextAlign.Center
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
                                     Text(
                                         text = item.title,
                                         color = Color.White,
@@ -1143,7 +1186,7 @@ fun TalkingScreen() {
                                         modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp)
                                     )
                                     Text(
-                                        text = item.subtitle,
+                                        text = if (isUnlocked) item.subtitle else "🔒 Win Boli to unlock",
                                         color = Color.White.copy(alpha = 0.72f),
                                         fontSize = 12.sp,
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
@@ -1214,6 +1257,31 @@ fun TalkingScreen() {
                 )
             }
         }
+
+        // Trophy Room button on Home, under the top-right fortune pill.
+        if (currentTab == "Home" && !showTrophyRoom) {
+            Button(
+                onClick = { showTrophyRoom = true },
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .statusBarsPadding()
+                    .padding(top = 64.dp, end = 12.dp),
+                shape = RoundedCornerShape(20.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color.Black.copy(alpha = 0.56f),
+                    contentColor = Color.White
+                ),
+                border = BorderStroke(1.dp, Color(0xFFFFD54F).copy(alpha = 0.5f))
+            ) {
+                Text(
+                    text = "🏆 Trophy Room (${TrophyRoomRepository.ownedCount(context)}/${AllTrophies.size})",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
+            }
+        }
         }
     }
 
@@ -1228,6 +1296,11 @@ fun TalkingScreen() {
             voiceVolume = voiceVolume,
             sfxVolume = sfxVolume
         )
+    }
+
+    // Trophy Room: full-screen overlay on top of home.
+    if (showTrophyRoom) {
+        TrophyRoomScreen(onBack = { showTrophyRoom = false })
     }
 
     // Fortune editor / randomizer dialog (opened by tapping the top-right pill).

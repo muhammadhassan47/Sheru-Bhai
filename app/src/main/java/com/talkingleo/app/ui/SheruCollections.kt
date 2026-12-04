@@ -1,5 +1,6 @@
 package com.talkingleo.app.ui
 
+import android.content.Context
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -23,6 +24,59 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.talkingleo.app.R
+
+/**
+ * Which cars and houses are unlocked. The FIRST car and the FIRST house are
+ * always visible; every other car/house stays locked until a Boli win
+ * unlocks it. Unlock order is cars first, then houses:
+ * car[1], car[2], house[1], house[2], house[3] — one item per Boli win,
+ * 5 wins unlocks everything. Stored as a single count in
+ * SharedPreferences, same pattern as TrophyRoomRepository.
+ */
+object CollectionUnlockRepository {
+    private const val PREFS = "sheru_collection_unlocks"
+    private const val KEY_UNLOCK_COUNT = "unlock_count"
+
+    /** How many extra items (beyond the first car + first house) are unlocked. */
+    fun unlockCount(context: Context): Int {
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getInt(KEY_UNLOCK_COUNT, 0)
+    }
+
+    /** Total items that can be unlocked by winning Boli (5). */
+    val totalUnlockable: Int
+        get() = (SheruCarCollection.size - 1) + (SheruHouseCollection.size - 1)
+
+    fun isCarUnlocked(context: Context, index: Int): Boolean {
+        if (index <= 0) return true
+        return unlockCount(context) >= index
+    }
+
+    fun isHouseUnlocked(context: Context, index: Int): Boolean {
+        if (index <= 0) return true
+        val carsToUnlockFirst = SheruCarCollection.size - 1
+        return unlockCount(context) >= carsToUnlockFirst + index
+    }
+
+    /** Unlocks the NEXT locked item after a Boli win. Returns it, or null
+     *  when everything is already unlocked. */
+    fun unlockNext(context: Context): LuxuryGalleryItem? {
+        val count = unlockCount(context)
+        val next: LuxuryGalleryItem? = when {
+            count < SheruCarCollection.size - 1 ->
+                SheruCarCollection[count + 1]
+            count < totalUnlockable ->
+                SheruHouseCollection[count - (SheruCarCollection.size - 1) + 1]
+            else -> null
+        }
+        if (next == null) return null
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putInt(KEY_UNLOCK_COUNT, count + 1)
+            .apply()
+        return next
+    }
+}
 
 data class LuxuryGalleryItem(
     val title: String,

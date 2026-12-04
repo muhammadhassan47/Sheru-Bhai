@@ -60,11 +60,13 @@ data class TrophyItem(
     val rarity: TrophyRarity,
 )
 
-/** The full 20-trophy collection. The three auction items (Gold Stone,
- *  Diamond Crown, Mars Ruby) and the five arenas are in here, plus more
- *  luxury prizes so there is always something left to win. */
+/** The full 54-trophy collection. The three auction items (Gold Stone,
+ *  Diamond Crown, Mars Ruby) and the five arenas are in here, plus cars,
+ *  houses, dances and more luxury prizes so there is always something
+ *  left to win. Existing ids are never renamed — wins already earned
+ *  stay owned. */
 val AllTrophies = listOf(
-    // Common (10)
+    // Common (30)
     TrophyItem("gold_stone", "24K Gold Stone", "🪨", TrophyRarity.COMMON),
     TrophyItem("golden_coin", "Golden Coin", "🪙", TrophyRarity.COMMON),
     TrophyItem("million_bill", "Million Dollar Bill", "💵", TrophyRarity.COMMON),
@@ -75,18 +77,52 @@ val AllTrophies = listOf(
     TrophyItem("royal_arena", "Royal Arena", "🏟️", TrophyRarity.COMMON),
     TrophyItem("mars_arena", "Mars Arena", "🪐", TrophyRarity.COMMON),
     TrophyItem("jupiter_arena", "Jupiter Arena", "🌕", TrophyRarity.COMMON),
-    // Rare (6)
+    TrophyItem("ruby_car", "Ruby Car", "🚗", TrophyRarity.COMMON),
+    TrophyItem("emerald_mansion", "Emerald Mansion", "🏰", TrophyRarity.COMMON),
+    TrophyItem("diamond_shoes", "Diamond Shoes", "👠", TrophyRarity.COMMON),
+    TrophyItem("golden_watch", "Golden Watch", "⌚", TrophyRarity.COMMON),
+    TrophyItem("platinum_ring", "Platinum Ring", "💍", TrophyRarity.COMMON),
+    TrophyItem("sapphire_necklace", "Sapphire Necklace", "📿", TrophyRarity.COMMON),
+    TrophyItem("golden_key", "Golden Key", "🔑", TrophyRarity.COMMON),
+    TrophyItem("velvet_throne", "Velvet Throne", "🪑", TrophyRarity.COMMON),
+    TrophyItem("silver_medal", "Silver Medal", "🥈", TrophyRarity.COMMON),
+    TrophyItem("golden_bell", "Golden Bell", "🔔", TrophyRarity.COMMON),
+    TrophyItem("crystal_ball", "Crystal Ball", "🔮", TrophyRarity.COMMON),
+    TrophyItem("golden_rose", "Golden Rose", "🌹", TrophyRarity.COMMON),
+    TrophyItem("golden_cup", "Golden Cup", "🏆", TrophyRarity.COMMON),
+    TrophyItem("emerald_ring", "Emerald Ring", "💚", TrophyRarity.COMMON),
+    TrophyItem("golden_hat", "Golden Hat", "🎩", TrophyRarity.COMMON),
+    TrophyItem("silver_spoon", "Silver Spoon", "🥄", TrophyRarity.COMMON),
+    TrophyItem("golden_torch", "Golden Torch", "🔦", TrophyRarity.COMMON),
+    TrophyItem("golden_feather", "Golden Feather", "🪶", TrophyRarity.COMMON),
+    TrophyItem("lucky_coin", "Lucky Coin", "🍀", TrophyRarity.COMMON),
+    TrophyItem("golden_compass", "Golden Compass", "🧭", TrophyRarity.COMMON),
+    // Rare (14)
     TrophyItem("diamond_crown", "Diamond Crown", "👑", TrophyRarity.RARE),
     TrophyItem("mars_ruby", "Mars Ruby Meteor", "💎", TrophyRarity.RARE),
     TrophyItem("emerald_scepter", "Emerald Scepter", "🔱", TrophyRarity.RARE),
     TrophyItem("futuristic_arena", "Futuristic Arena", "🛸", TrophyRarity.RARE),
     TrophyItem("diamond_vault", "Diamond Vault", "💠", TrophyRarity.RARE),
     TrophyItem("golden_guitar", "Golden Guitar", "🎸", TrophyRarity.RARE),
-    // Legendary (4)
+    TrophyItem("golden_crown", "Golden Crown", "👑", TrophyRarity.RARE),
+    TrophyItem("diamond_car", "Diamond Car", "🏎️", TrophyRarity.RARE),
+    TrophyItem("ruby_mansion", "Ruby Mansion", "🏯", TrophyRarity.RARE),
+    TrophyItem("golden_piano", "Golden Piano", "🎹", TrophyRarity.RARE),
+    TrophyItem("emerald_yacht", "Emerald Yacht", "⛵", TrophyRarity.RARE),
+    TrophyItem("diamond_helicopter", "Diamond Helicopter", "🚁", TrophyRarity.RARE),
+    TrophyItem("golden_island", "Golden Island", "🏝️", TrophyRarity.RARE),
+    TrophyItem("ruby_jet", "Ruby Jet", "🛫", TrophyRarity.RARE),
+    // Legendary (10)
     TrophyItem("golden_lion_statue", "Golden Lion Statue", "🦁", TrophyRarity.LEGENDARY),
     TrophyItem("billionaire_yacht", "Billionaire Yacht", "🛥️", TrophyRarity.LEGENDARY),
     TrophyItem("golden_jet", "Golden Jet", "✈️", TrophyRarity.LEGENDARY),
     TrophyItem("trillion_trophy", "Trillion Trophy", "🏆", TrophyRarity.LEGENDARY),
+    TrophyItem("trillion_crown", "Trillion Crown", "👑", TrophyRarity.LEGENDARY),
+    TrophyItem("golden_palace", "Golden Palace", "🏛️", TrophyRarity.LEGENDARY),
+    TrophyItem("phoenix_statue", "Phoenix Statue", "🐦", TrophyRarity.LEGENDARY),
+    TrophyItem("trillion_jet", "Trillion Jet", "🚀", TrophyRarity.LEGENDARY),
+    TrophyItem("golden_universe", "Golden Universe", "🌌", TrophyRarity.LEGENDARY),
+    TrophyItem("diamond_throne", "Diamond Throne", "💎", TrophyRarity.LEGENDARY),
 )
 
 /**
@@ -160,7 +196,7 @@ object TrophyRoomRepository {
     }
 }
 
-/** Full-screen Trophy Room: progress ("7/20 trophies") plus a grid of trophy
+/** Full-screen Trophy Room: progress ("7/54 trophies") plus a grid of trophy
  *  cards, owned ones in full colour and locked ones greyed out. */
 @Composable
 fun TrophyRoomScreen(onBack: () -> Unit) {
