@@ -1,12 +1,8 @@
 package com.talkingleo.app.ui
 
-import android.Manifest
 import android.content.Context
 import android.media.MediaPlayer
-import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
@@ -51,7 +47,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Settings
@@ -79,6 +74,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -97,11 +93,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
 import com.talkingleo.app.R
 import com.talkingleo.app.audio.SoundEffects
 import com.talkingleo.app.audio.TtsManager
-import com.talkingleo.app.audio.VoiceRecorder
 import com.talkingleo.app.lion.Sheru3DView
 import com.talkingleo.app.lion.drawCashBill
 import java.time.LocalDate
@@ -185,7 +179,7 @@ private fun FortunePill(
     }
 }
 
-/** Bottom navigation bar, like the reference: white floating bar. */
+/** Bottom navigation bar styled in Sheru's yellow theme. */
 @Composable
 private fun SheruBottomNav(
     currentTab: String,
@@ -196,28 +190,41 @@ private fun SheruBottomNav(
         modifier = modifier
             .widthIn(max = 520.dp)
             .fillMaxWidth()
-            .background(Color.White.copy(alpha = 0.92f), RoundedCornerShape(28.dp))
-            .padding(horizontal = 6.dp, vertical = 8.dp),
+            .clip(RoundedCornerShape(28.dp))
+            .background(Color(0xFFFFD54F), RoundedCornerShape(28.dp))
+            .border(1.5.dp, Color(0xFF4E342E).copy(alpha = 0.22f), RoundedCornerShape(28.dp))
+            .padding(horizontal = 8.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically
     ) {
         NavItems.forEach { item ->
+            val isSelected = item.label == currentTab
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
                     .weight(1f)
+                    .clip(RoundedCornerShape(20.dp))
+                    .then(
+                        if (isSelected) {
+                            Modifier.background(Color(0xFF4E342E).copy(alpha = 0.14f))
+                        } else {
+                            Modifier
+                        }
+                    )
                     .clickable { onNavClick(item.label) }
+                    .padding(vertical = 4.dp)
             ) {
                 Icon(
                     imageVector = item.icon,
                     contentDescription = item.label,
                     modifier = Modifier.size(24.dp),
-                    tint = if (item.label == currentTab) Color(0xFFB8860B) else Color(0xFF616161)
+                    tint = if (isSelected) Color(0xFF4E342E) else Color(0xFF4E342E).copy(alpha = 0.62f)
                 )
                 Text(
                     text = item.label,
                     fontSize = 10.sp,
-                    color = if (item.label == currentTab) Color(0xFFB8860B) else Color(0xFF616161)
+                    fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                    color = if (isSelected) Color(0xFF4E342E) else Color(0xFF4E342E).copy(alpha = 0.65f)
                 )
             }
         }
@@ -236,7 +243,6 @@ fun TalkingScreen() {
     var typedText by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("Tap Sheru Bhai, or press the mic and talk to him!") }
     var isTalking by remember { mutableStateOf(false) }
-    var isRecording by remember { mutableStateOf(false) }
     var roaring by remember { mutableStateOf(false) }
     var reaction by remember { mutableStateOf(Reaction.NONE) }
     var reactionKey by remember { mutableIntStateOf(0) }
@@ -293,9 +299,6 @@ fun TalkingScreen() {
 
     val ttsManager = remember {
         TtsManager(context).also { it.onSpeakingChanged = { speaking -> isTalking = speaking } }
-    }
-    val voiceRecorder = remember {
-        VoiceRecorder(context).also { it.onPlayingChanged = { playing -> isTalking = playing } }
     }
     val soundEffects = remember { SoundEffects() }
     val sheruHomeVoices = remember {
@@ -415,7 +418,6 @@ fun TalkingScreen() {
     DisposableEffect(Unit) {
         onDispose {
             ttsManager.shutdown()
-            voiceRecorder.release()
             soundEffects.release()
             stopSheruVoice()
         }
@@ -576,52 +578,6 @@ fun TalkingScreen() {
         if (manualTalking) playSheruVoice() else stopSheruVoice()
     }
 
-    fun beginRecording() {
-        manualTalking = false
-        stopSheruVoice()
-        soundEffects.stopDanceSound()
-        ttsManager.stop()
-        voiceRecorder.stopPlayback()
-        if (voiceRecorder.startRecording()) {
-            isRecording = true
-            status = "Listening… tap the mic again to stop."
-        } else {
-            status = "Could not start the microphone. Try again."
-        }
-    }
-
-    val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) {
-            beginRecording()
-        } else {
-            status = "Sheru Bhai needs the microphone so he can repeat you. You can allow it in Settings."
-        }
-    }
-
-    fun onMicClick() {
-        if (isRecording) {
-            isRecording = false
-            if (voiceRecorder.stopRecording()) {
-                status = "$lionName repeats you!"
-                homeTalkAnim = "Talking"
-                voiceRecorder.playBackFunny(volume = voiceVolume)
-            } else {
-                status = "Hmm, nothing was recorded. Try again."
-            }
-            return
-        }
-        val granted = ContextCompat.checkSelfPermission(
-            context, Manifest.permission.RECORD_AUDIO
-        ) == PackageManager.PERMISSION_GRANTED
-        if (granted) {
-            beginRecording()
-        } else {
-            permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-        }
-    }
-
     fun sayTypedText() {
         val text = typedText.trim()
         if (text.isEmpty()) return
@@ -746,6 +702,8 @@ fun TalkingScreen() {
         currentTab = if (currentTab == "Settings") lastNonSettingsTab else "Home"
     }
 
+    val boliOpen by rememberUpdatedState(showBoli)
+
     // Full-screen mansion: the 3D lion fills the whole
     // screen, and every control floats on top of him.
     Box(
@@ -753,6 +711,7 @@ fun TalkingScreen() {
             .fillMaxSize()
             .pointerInput(Unit) {
                 detectTapGestures { offset ->
+                    if (boliOpen) return@detectTapGestures
                     val w = size.width.toFloat()
                     val h = size.height.toFloat()
                     val lionSize = min(w, h) * 0.78f
@@ -793,6 +752,7 @@ fun TalkingScreen() {
             .pointerInput(Unit) {
                 detectHorizontalDragGestures(
                     onHorizontalDrag = { _, dragAmount ->
+                        if (boliOpen) return@detectHorizontalDragGestures
                         azimuthDeg = (azimuthDeg + dragAmount * 0.5f).mod(360f)
                     }
                 )
@@ -883,6 +843,7 @@ fun TalkingScreen() {
                 )
         )
 
+        if (!showBoli) {
         if (isLandscape) {
             // Responsive landscape Home: action panel on the right, compact bottom nav centered.
             Column(
@@ -959,22 +920,6 @@ fun TalkingScreen() {
                     )
                 ) {
                     Text("Start Boli", fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                }
-
-                Button(
-                    onClick = ::onMicClick,
-                    modifier = Modifier.size(56.dp),
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isRecording) Color(0xFFE53935) else Color(0xFFFFD54F),
-                        contentColor = Color(0xFF4E342E)
-                    )
-                ) {
-                    Icon(
-                        imageVector = if (isRecording) Icons.Filled.Stop else Icons.Filled.Mic,
-                        contentDescription = if (isRecording) "Stop recording" else "Talk to Sheru Bhai",
-                        modifier = Modifier.size(26.dp)
-                    )
                 }
             }
 
@@ -1061,24 +1006,6 @@ fun TalkingScreen() {
                     )
                 ) {
                     Text("Start Boli", fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Button(
-                    onClick = ::onMicClick,
-                    modifier = Modifier.size(68.dp),
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isRecording) Color(0xFFE53935) else Color(0xFFFFD54F),
-                        contentColor = Color(0xFF4E342E)
-                    )
-                ) {
-                    Icon(
-                        imageVector = if (isRecording) Icons.Filled.Stop else Icons.Filled.Mic,
-                        contentDescription = if (isRecording) "Stop recording" else "Talk to Sheru Bhai",
-                        modifier = Modifier.size(32.dp)
-                    )
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))
@@ -1274,16 +1201,19 @@ fun TalkingScreen() {
                 }
             }
 
-            Spacer(modifier = Modifier.width(10.dp))
+            if (currentTab != "Dances") {
+                Spacer(modifier = Modifier.width(10.dp))
 
-            FortunePill(
-                text = fortuneText,
-                isLandscape = isLandscape,
-                onClick = {
-                    fortuneDraft = fortuneText
-                    showFortuneDialog = true
-                }
-            )
+                FortunePill(
+                    text = fortuneText,
+                    isLandscape = isLandscape,
+                    onClick = {
+                        fortuneDraft = fortuneText
+                        showFortuneDialog = true
+                    }
+                )
+            }
+        }
         }
     }
 

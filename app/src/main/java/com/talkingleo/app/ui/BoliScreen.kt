@@ -5,12 +5,7 @@ import android.content.res.AssetFileDescriptor
 import android.media.MediaPlayer
 import androidx.activity.compose.BackHandler
 import androidx.annotation.RawRes
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -57,7 +52,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -78,11 +72,27 @@ private data class BoliOpponent(
     val assetFile: String,
     val tagline: String,
     val pitch: Float,
+    val buttonColor: Color,
+    val borderColor: Color,
 )
 
 private val BoliOpponents = listOf(
-    BoliOpponent("Tiger", "tiger.glb", "The striped king!", 0.85f),
-    BoliOpponent("Bear", "bear.glb", "Big and strong!", 0.75f),
+    BoliOpponent(
+        name = "Tiger",
+        assetFile = "tiger.glb",
+        tagline = "The striped king!",
+        pitch = 0.85f,
+        buttonColor = Color(0xFFE65100),
+        borderColor = Color(0xFFFFCC80),
+    ),
+    BoliOpponent(
+        name = "Bear",
+        assetFile = "bear.glb",
+        tagline = "Big and strong!",
+        pitch = 0.75f,
+        buttonColor = Color(0xFF5D4037),
+        borderColor = Color(0xFFD7CCC8),
+    ),
 )
 
 private val SheruBoliVoices = listOf(
@@ -139,9 +149,8 @@ private fun resolveOpponentAsset(context: Context, file: String): String {
 }
 
 /**
- * Visual overlay for one contestant panel: shows a glowing spotlight beam,
- * active border, animated bid callout, and highlighted name pill whenever
- * [isBidding] is true.
+ * Visual overlay for one contestant panel: shows the top bid callout pill and
+ * bottom name / bidding pill whenever [isBidding] is true (no outer border).
  */
 @Composable
 private fun BidderVisualFrame(
@@ -150,53 +159,25 @@ private fun BidderVisualFrame(
     bidText: String,
     accentColor: Color,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    val pulse = rememberInfiniteTransition(label = "bidder_$name")
-    val glowAlpha by pulse.animateFloat(
-        initialValue = 0.20f,
-        targetValue = 0.45f,
-        animationSpec = infiniteRepeatable(tween(700, easing = LinearEasing), RepeatMode.Reverse),
-        label = "glow"
-    )
-
     Box(
         modifier = modifier
-            .padding(horizontal = 3.dp, vertical = 2.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .then(
-                if (isBidding) {
-                    Modifier.border(2.5.dp, accentColor, RoundedCornerShape(18.dp))
-                } else {
-                    Modifier
-                }
-            )
+            .padding(horizontal = 3.dp, vertical = if (compact) 0.dp else 2.dp)
     ) {
-        if (isBidding) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                accentColor.copy(alpha = glowAlpha),
-                                accentColor.copy(alpha = 0.08f),
-                                Color.Transparent
-                            )
-                        )
-                    )
-            )
-        }
-
         content()
 
         if (isBidding) {
             Row(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = 12.dp)
+                    .padding(top = if (compact) 4.dp else 12.dp)
                     .background(accentColor, RoundedCornerShape(14.dp))
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                    .padding(
+                        horizontal = if (compact) 8.dp else 10.dp,
+                        vertical = if (compact) 3.dp else 4.dp
+                    ),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
@@ -204,12 +185,12 @@ private fun BidderVisualFrame(
                     imageVector = Icons.Filled.GraphicEq,
                     contentDescription = null,
                     tint = Color(0xFF4E342E),
-                    modifier = Modifier.size(15.dp)
+                    modifier = Modifier.size(if (compact) 13.dp else 15.dp)
                 )
                 Text(
                     text = if (bidText.isNotBlank()) bidText.uppercase() else "BIDDING!",
                     color = Color(0xFF4E342E),
-                    fontSize = 11.sp,
+                    fontSize = if (compact) 10.sp else 11.sp,
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 1
                 )
@@ -219,26 +200,29 @@ private fun BidderVisualFrame(
         Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 6.dp)
+                .padding(bottom = if (compact) 2.dp else 6.dp)
                 .background(
                     if (isBidding) accentColor else Color.Black.copy(alpha = 0.58f),
                     RoundedCornerShape(14.dp)
                 )
-                .padding(horizontal = 12.dp, vertical = 5.dp),
+                .padding(
+                    horizontal = if (compact) 10.dp else 12.dp,
+                    vertical = if (compact) 3.dp else 5.dp
+                ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             if (isBidding) {
                 Box(
                     modifier = Modifier
-                        .size(8.dp)
+                        .size(if (compact) 6.dp else 8.dp)
                         .background(Color(0xFFD50000), CircleShape)
                 )
             }
             Text(
                 text = if (isBidding) "$name • BIDDING" else name,
                 color = if (isBidding) Color(0xFF4E342E) else Color.White,
-                fontSize = 12.sp,
+                fontSize = if (compact) 11.sp else 12.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1
             )
@@ -502,24 +486,28 @@ fun BoliScreen(
                 .statusBarsPadding()
                 .navigationBarsPadding()
         ) {
-            // Top bar: back button, current arena switcher pill, and current bid.
+            // Top bar: back button, current arena switcher pill, and current bid (portrait).
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 12.dp, end = 12.dp, top = 12.dp),
+                    .padding(
+                        start = 12.dp,
+                        end = 12.dp,
+                        top = if (isLandscape) 6.dp else 12.dp
+                    ),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(
                     onClick = { exitBoli() },
                     modifier = Modifier
-                        .size(46.dp)
+                        .size(if (isLandscape) 40.dp else 46.dp)
                         .background(Color(0xFFFFD54F), CircleShape)
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = "Back to home",
                         tint = Color(0xFF4E342E),
-                        modifier = Modifier.size(26.dp)
+                        modifier = Modifier.size(if (isLandscape) 22.dp else 26.dp)
                     )
                 }
                 Spacer(modifier = Modifier.width(8.dp))
@@ -528,14 +516,14 @@ fun BoliScreen(
                         .clip(RoundedCornerShape(18.dp))
                         .background(Color.Black.copy(alpha = 0.58f))
                         .border(1.dp, selectedArena.accent.copy(alpha = 0.7f), RoundedCornerShape(18.dp))
-                        .clickable {
+                        .clickable(enabled = phase == "pick") {
                             val all = BoliArena.entries
                             selectedArena = all[(selectedArena.ordinal + 1) % all.size]
                         }
                         .padding(horizontal = 12.dp, vertical = 6.dp)
                 ) {
                     Text(
-                        text = "${selectedArena.title} ↻",
+                        text = if (phase == "pick") "${selectedArena.title} ↻" else selectedArena.title,
                         color = selectedArena.accent,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
@@ -543,7 +531,7 @@ fun BoliScreen(
                     )
                 }
                 Spacer(modifier = Modifier.weight(1f))
-                if (currentBid.isNotBlank() && phase != "pick") {
+                if (currentBid.isNotBlank() && phase != "pick" && !isLandscape) {
                     Box(
                         modifier = Modifier
                             .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(20.dp))
@@ -563,11 +551,80 @@ fun BoliScreen(
             if (phase == "pick") {
                 @Composable
                 fun PickControlsColumn(modifier: Modifier = Modifier) {
-                    Column(modifier = modifier) {
-                        // 5 Arenas selector.
+                    Column(
+                        modifier = modifier
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(Color.Black.copy(alpha = 0.48f))
+                            .border(
+                                width = 1.dp,
+                                color = selectedArena.accent.copy(alpha = 0.35f),
+                                shape = RoundedCornerShape(22.dp)
+                            )
+                            .padding(vertical = 12.dp)
+                    ) {
+                        // Opponent buttons first (above Choose Arena & Bidding Item).
+                        Text(
+                            text = "Choose Your Opponent",
+                            color = Color(0xFFFFD54F),
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp)
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            for (row in BoliOpponents.chunked(2)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    for (opponent in row) {
+                                        Button(
+                                            onClick = { startBattle(opponent) },
+                                            modifier = Modifier.weight(1f),
+                                            shape = RoundedCornerShape(16.dp),
+                                            border = BorderStroke(1.5.dp, opponent.borderColor),
+                                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp),
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = opponent.buttonColor,
+                                                contentColor = Color.White
+                                            )
+                                        ) {
+                                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                                Text(
+                                                    text = opponent.name,
+                                                    fontSize = 17.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    maxLines = 1
+                                                )
+                                                Text(
+                                                    text = opponent.tagline,
+                                                    fontSize = 11.sp,
+                                                    color = Color.White.copy(alpha = 0.88f),
+                                                    maxLines = 1
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        // 5 Arenas selector (below opponent buttons).
                         Text(
                             text = "Choose Arena (5 Worlds)",
-                            color = Color.White.copy(alpha = 0.9f),
+                            color = Color.White.copy(alpha = 0.92f),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 14.dp)
@@ -612,12 +669,12 @@ fun BoliScreen(
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
 
                         // Luxury auction item selector (24K Gold Stone default).
                         Text(
                             text = "Bidding Item",
-                            color = Color.White.copy(alpha = 0.9f),
+                            color = Color.White.copy(alpha = 0.92f),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 14.dp)
@@ -654,59 +711,6 @@ fun BoliScreen(
                                 }
                             }
                         }
-
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Text(
-                            text = "Choose your opponent!",
-                            color = Color.White,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 4.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            for (row in BoliOpponents.chunked(2)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    for (opponent in row) {
-                                        Button(
-                                            onClick = { startBattle(opponent) },
-                                            modifier = Modifier.weight(1f),
-                                            shape = RoundedCornerShape(18.dp),
-                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-                                            colors = ButtonDefaults.buttonColors(
-                                                containerColor = Color.Black.copy(alpha = 0.72f),
-                                                contentColor = Color.White
-                                            )
-                                        ) {
-                                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                                Text(
-                                                    text = opponent.name,
-                                                    fontSize = 17.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    maxLines = 1
-                                                )
-                                                Text(
-                                                    text = opponent.tagline,
-                                                    fontSize = 12.sp,
-                                                    color = Color.White.copy(alpha = 0.75f),
-                                                    maxLines = 1
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(8.dp))
                     }
                 }
 
@@ -720,7 +724,7 @@ fun BoliScreen(
                     ) {
                         Box(
                             modifier = Modifier
-                                .weight(0.9f)
+                                .weight(1.0f)
                                 .fillMaxHeight()
                         ) {
                             BackgroundAuctionPrize(
@@ -735,7 +739,9 @@ fun BoliScreen(
                                 actionName = "",
                                 actionKey = 0,
                                 azimuthDeg = 0f,
-                                onModelAvailable = { sheruLoaded = it }
+                                onModelAvailable = { sheruLoaded = it },
+                                cameraDistance = 1.75f,
+                                cameraTargetY = -0.06
                             )
                             if (!sheruLoaded) {
                                 Text(
@@ -747,7 +753,7 @@ fun BoliScreen(
                         }
                         PickControlsColumn(
                             modifier = Modifier
-                                .weight(1.2f)
+                                .weight(1.15f)
                                 .fillMaxHeight()
                                 .verticalScroll(rememberScrollState())
                         )
@@ -771,7 +777,9 @@ fun BoliScreen(
                             actionName = "",
                             actionKey = 0,
                             azimuthDeg = 0f,
-                            onModelAvailable = { sheruLoaded = it }
+                            onModelAvailable = { sheruLoaded = it },
+                            cameraDistance = 2.15f,
+                            cameraTargetY = -0.08
                         )
                         if (!sheruLoaded) {
                             Text(
@@ -784,231 +792,364 @@ fun BoliScreen(
                     PickControlsColumn(modifier = Modifier.fillMaxWidth())
                 }
             } else {
-                // Battle + win: prize sits in the background stage behind Sheru & opponent.
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                ) {
-                    // Prize pedestal in the center background behind both 3D models.
-                    BackgroundAuctionPrize(
-                        item = selectedAuctionItem,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = 52.dp)
-                    )
+                val stageDistance = if (isLandscape) 1.68f else 2.10f
+                val stageTargetY = if (isLandscape) -0.05 else -0.08
 
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 6.dp, vertical = 4.dp)
-                    ) {
-                        BidderVisualFrame(
-                            name = "SHERU",
-                            isBidding = phase == "battle" && sheruTalking,
-                            bidText = currentBid,
-                            accentColor = Color(0xFFFFD54F),
-                            modifier = Modifier.weight(1f)
+                @Composable
+                fun BattleStage(modifier: Modifier = Modifier) {
+                    Box(modifier = modifier) {
+                        // Prize pedestal in the center background behind both 3D models.
+                        BackgroundAuctionPrize(
+                            item = selectedAuctionItem,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = if (isLandscape) 26.dp else 52.dp)
+                        )
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 6.dp, vertical = if (isLandscape) 0.dp else 4.dp)
                         ) {
-                            Sheru3DView(
-                                modifier = Modifier.fillMaxSize(),
-                                isTalking = sheruTalking,
-                                actionName = sheruActionName,
-                                actionKey = sheruActionKey,
-                                azimuthDeg = 0f,
-                                onModelAvailable = { sheruLoaded = it },
-                                loopAction = phase == "win",
-                                talkAnimName = sheruTalkAnim
-                            )
-                        }
-                        BidderVisualFrame(
-                            name = (selectedOpponent?.name ?: "Opponent").uppercase(),
-                            isBidding = phase == "battle" && opponentTalking,
-                            bidText = currentBid,
-                            accentColor = Color(0xFFFFB74D),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            key(opponentAsset) {
+                            BidderVisualFrame(
+                                name = "SHERU",
+                                isBidding = phase == "battle" && sheruTalking,
+                                bidText = currentBid,
+                                accentColor = Color(0xFFFFD54F),
+                                compact = isLandscape,
+                                modifier = Modifier.weight(1f)
+                            ) {
                                 Sheru3DView(
                                     modifier = Modifier.fillMaxSize(),
-                                    isTalking = opponentTalking,
-                                    actionName = opponentActionName,
-                                    actionKey = opponentActionKey,
+                                    isTalking = sheruTalking,
+                                    actionName = sheruActionName,
+                                    actionKey = sheruActionKey,
                                     azimuthDeg = 0f,
-                                    onModelAvailable = { opponentLoaded = it },
-                                    assetName = opponentAsset,
+                                    onModelAvailable = { sheruLoaded = it },
                                     loopAction = phase == "win",
-                                    talkAnimName = opponentTalkAnim
+                                    talkAnimName = sheruTalkAnim,
+                                    cameraDistance = stageDistance,
+                                    cameraTargetY = stageTargetY
+                                )
+                            }
+                            BidderVisualFrame(
+                                name = (selectedOpponent?.name ?: "Opponent").uppercase(),
+                                isBidding = phase == "battle" && opponentTalking,
+                                bidText = currentBid,
+                                accentColor = Color(0xFFFFB74D),
+                                compact = isLandscape,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                key(opponentAsset) {
+                                    Sheru3DView(
+                                        modifier = Modifier.fillMaxSize(),
+                                        isTalking = opponentTalking,
+                                        actionName = opponentActionName,
+                                        actionKey = opponentActionKey,
+                                        azimuthDeg = 0f,
+                                        onModelAvailable = { opponentLoaded = it },
+                                        assetName = opponentAsset,
+                                        loopAction = phase == "win",
+                                        talkAnimName = opponentTalkAnim,
+                                        cameraDistance = stageDistance,
+                                        cameraTargetY = stageTargetY
+                                    )
+                                }
+                            }
+                        }
+
+                        // VS badge in the middle during the 1.5s intro.
+                        if (showVs) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.Center)
+                                    .background(Color(0xFFE53935), RoundedCornerShape(24.dp))
+                                    .padding(horizontal = 18.dp, vertical = 10.dp)
+                            ) {
+                                Text(
+                                    text = "VS",
+                                    color = Color.White,
+                                    fontSize = 26.sp,
+                                    fontWeight = FontWeight.Bold
                                 )
                             }
                         }
-                    }
 
-                    // VS badge in the middle during the 1.5s intro.
-                    if (showVs) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.Center)
-                                .background(Color(0xFFE53935), RoundedCornerShape(24.dp))
-                                .padding(horizontal = 18.dp, vertical = 10.dp)
-                        ) {
-                            Text(
-                                text = "VS",
-                                color = Color.White,
-                                fontSize = 26.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                        // Win overlay: money fall animation (bills + gold coins) & banner (portrait).
+                        if (phase == "win") {
+                            BoliMoneyRainWin()
+                            if (!isLandscape) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopCenter)
+                                        .padding(top = 12.dp)
+                                        .background(Color(0xFFFFD54F), RoundedCornerShape(20.dp))
+                                        .padding(horizontal = 20.dp, vertical = 10.dp)
+                                ) {
+                                    Text(
+                                        text = "SHERU WINS!",
+                                        color = Color(0xFF4E342E),
+                                        fontSize = 22.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
                         }
                     }
+                }
 
-                    // Win overlay: money fall animation (bills + gold coins) & banner.
-                    if (phase == "win") {
-                        BoliMoneyRainWin()
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopCenter)
-                                .padding(top = 12.dp)
-                                .background(Color(0xFFFFD54F), RoundedCornerShape(20.dp))
-                                .padding(horizontal = 20.dp, vertical = 10.dp)
+                @Composable
+                fun SpokenBidBanner(modifier: Modifier = Modifier) {
+                    if (currentLine.isNotBlank()) {
+                        val speakerLabel = if (currentSpeaker == "sheru") {
+                            "SHERU"
+                        } else {
+                            (selectedOpponent?.name ?: "OPPONENT").uppercase()
+                        }
+                        val borderTint = if (currentSpeaker == "sheru") {
+                            Color(0xFFFFD54F)
+                        } else {
+                            Color(0xFFFFB74D)
+                        }
+                        Row(
+                            modifier = modifier
+                                .background(Color.Black.copy(alpha = 0.68f), RoundedCornerShape(16.dp))
+                                .border(1.5.dp, borderTint.copy(alpha = 0.85f), RoundedCornerShape(16.dp))
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
+                            Box(
+                                modifier = Modifier
+                                    .background(borderTint, RoundedCornerShape(10.dp))
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = speakerLabel,
+                                    color = Color(0xFF4E342E),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
                             Text(
-                                text = "SHERU WINS!",
-                                color = Color(0xFF4E342E),
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.Bold
+                                text = currentLine,
+                                color = Color.White,
+                                fontSize = if (isLandscape) 13.sp else 14.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.weight(1f)
                             )
                         }
                     }
                 }
 
-                // Spoken bid line highlighted with who is speaking.
-                if (currentLine.isNotBlank()) {
-                    val speakerLabel = if (currentSpeaker == "sheru") {
-                        "SHERU"
-                    } else {
-                        (selectedOpponent?.name ?: "OPPONENT").uppercase()
-                    }
-                    val borderTint = if (currentSpeaker == "sheru") {
-                        Color(0xFFFFD54F)
-                    } else {
-                        Color(0xFFFFB74D)
-                    }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 6.dp)
-                            .background(Color.Black.copy(alpha = 0.68f), RoundedCornerShape(16.dp))
-                            .border(1.5.dp, borderTint.copy(alpha = 0.85f), RoundedCornerShape(16.dp))
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                @Composable
+                fun PauseResumeButton(modifier: Modifier = Modifier) {
+                    Button(
+                        onClick = { isPaused = !isPaused },
+                        modifier = modifier,
+                        shape = CircleShape,
+                        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (isPaused) Color(0xFF43A047) else Color(0xFFFFD54F),
+                            contentColor = if (isPaused) Color.White else Color(0xFF4E342E)
+                        )
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .background(borderTint, RoundedCornerShape(10.dp))
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
-                        ) {
-                            Text(
-                                text = speakerLabel,
-                                color = Color(0xFF4E342E),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                maxLines = 1
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(10.dp))
+                        Icon(
+                            imageVector = if (isPaused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
+                            contentDescription = if (isPaused) "Resume" else "Pause",
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = currentLine,
-                            color = Color.White,
+                            text = if (isPaused) "Resume" else "Pause",
                             fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.weight(1f)
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
                         )
                     }
                 }
 
-                if (phase == "win") {
-                    Text(
-                        text = "+1000 coins! ${selectedAuctionItem.title} is Sheru's!",
-                        color = Color(0xFFFFD54F),
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
+                fun resetForPlayAgain() {
+                    stopAllAudio()
+                    isPaused = false
+                    sheruTalking = false
+                    opponentTalking = false
+                    sheruTalkAnim = "Talking"
+                    opponentTalkAnim = "Talking"
+                    phase = "pick"
+                    selectedOpponent = null
+                    currentBid = ""
+                    currentLine = ""
+                    currentSpeaker = ""
+                    sheruActionName = ""
+                    opponentActionName = ""
+                }
+
+                if (isLandscape) {
+                    // Landscape battle + win: big characters on the left, details & controls on the right side.
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            .weight(1f)
+                            .padding(top = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Button(
-                            onClick = {
-                                stopAllAudio()
-                                isPaused = false
-                                sheruTalking = false
-                                opponentTalking = false
-                                sheruTalkAnim = "Talking"
-                                opponentTalkAnim = "Talking"
-                                phase = "pick"
-                                selectedOpponent = null
-                                currentBid = ""
-                                currentLine = ""
-                                currentSpeaker = ""
-                                sheruActionName = ""
-                                opponentActionName = ""
-                            },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(24.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFFFFD54F),
-                                contentColor = Color(0xFF4E342E)
-                            )
+                        BattleStage(
+                            modifier = Modifier
+                                .weight(1.65f)
+                                .fillMaxHeight()
+                        )
+
+                        Column(
+                            modifier = Modifier
+                                .weight(0.95f)
+                                .fillMaxHeight()
+                                .padding(end = 12.dp, top = 4.dp, bottom = 10.dp)
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(Color.Black.copy(alpha = 0.52f))
+                                .border(
+                                    1.dp,
+                                    selectedArena.accent.copy(alpha = 0.35f),
+                                    RoundedCornerShape(20.dp)
+                                )
+                                .padding(12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text("Play Again", fontWeight = FontWeight.Bold, maxLines = 1)
-                        }
-                        Button(
-                            onClick = { exitBoli() },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(24.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color.Black.copy(alpha = 0.65f),
-                                contentColor = Color.White
-                            )
-                        ) {
-                            Text("Back to Home", fontWeight = FontWeight.Bold, maxLines = 1)
+                            if (phase == "win") {
+                                Box(
+                                    modifier = Modifier
+                                        .background(Color(0xFFFFD54F), RoundedCornerShape(16.dp))
+                                        .padding(horizontal = 14.dp, vertical = 6.dp)
+                                ) {
+                                    Text(
+                                        text = "SHERU WINS!",
+                                        color = Color(0xFF4E342E),
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        maxLines = 1
+                                    )
+                                }
+                                Text(
+                                    text = "+1000 coins! ${selectedAuctionItem.title} is Sheru's!",
+                                    color = Color(0xFFFFD54F),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center
+                                )
+                            } else if (currentBid.isNotBlank()) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "Bid: $currentBid",
+                                        color = Color(0xFFFFD54F),
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+
+                            SpokenBidBanner(modifier = Modifier.fillMaxWidth())
+
+                            Spacer(modifier = Modifier.weight(1f))
+
+                            if (phase == "win") {
+                                Button(
+                                    onClick = { resetForPlayAgain() },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(20.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Color(0xFFFFD54F),
+                                        contentColor = Color(0xFF4E342E)
+                                    )
+                                ) {
+                                    Text("Play Again", fontWeight = FontWeight.Bold, maxLines = 1)
+                                }
+                                Button(
+                                    onClick = { exitBoli() },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(20.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Color.Black.copy(alpha = 0.65f),
+                                        contentColor = Color.White
+                                    )
+                                ) {
+                                    Text("Back to Home", fontWeight = FontWeight.Bold, maxLines = 1)
+                                }
+                            } else {
+                                PauseResumeButton()
+                            }
                         }
                     }
-                    Spacer(modifier = Modifier.height(12.dp))
                 } else {
-                    // Bottom-center Pause / Play button during active bidding.
-                    Box(
+                    // Portrait battle + win: prize & characters on top, spoken line & controls below.
+                    BattleStage(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 6.dp, bottom = 12.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Button(
-                            onClick = { isPaused = !isPaused },
-                            shape = CircleShape,
-                            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (isPaused) Color(0xFF43A047) else Color(0xFFFFD54F),
-                                contentColor = if (isPaused) Color.White else Color(0xFF4E342E)
-                            )
+                            .weight(1f)
+                    )
+
+                    SpokenBidBanner(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 6.dp)
+                    )
+
+                    if (phase == "win") {
+                        Text(
+                            text = "+1000 coins! ${selectedAuctionItem.title} is Sheru's!",
+                            color = Color(0xFFFFD54F),
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(
-                                imageVector = if (isPaused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
-                                contentDescription = if (isPaused) "Resume" else "Pause",
-                                modifier = Modifier.size(22.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = if (isPaused) "Resume" else "Pause",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1
-                            )
+                            Button(
+                                onClick = { resetForPlayAgain() },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(24.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFFFFD54F),
+                                    contentColor = Color(0xFF4E342E)
+                                )
+                            ) {
+                                Text("Play Again", fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
+                            Button(
+                                onClick = { exitBoli() },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(24.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color.Black.copy(alpha = 0.65f),
+                                    contentColor = Color.White
+                                )
+                            ) {
+                                Text("Back to Home", fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 6.dp, bottom = 12.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            PauseResumeButton()
                         }
                     }
                 }
