@@ -32,16 +32,16 @@ data class VideoItem(
  *  real video is uploaded with the matching public ID, the video plays. */
 val VIDEOS: List<VideoItem> = listOf(
     VideoItem(
-        publicId = "sheru_dance_01",
-        title = "Sheru's Dance Battle",
-        caption = "Sheru shows off his moves 👑",
+        publicId = "sheru_golden_card",
+        title = "Sheru Bhai's Golden Premium Card",
+        caption = "Sheru drops his golden card… Black Panther goes shopping! 😈",
         music = "Sheru's Billion Trillion Anthem",
         thumbnailRes = R.drawable.mansion_double_staircase
     ),
     VideoItem(
-        publicId = "sheru_boli_win",
-        title = "Billion Trillion Boli",
-        caption = "900 Billion Trillion dollars! Who can beat Sheru?",
+        publicId = "sheru_bought_america",
+        title = "Sheru Bought the ENTIRE America!",
+        caption = "Sheru buys the whole country… Ambani has entered the chat 😱",
         music = "Sheru's Billion Trillion Anthem",
         thumbnailRes = R.drawable.arena_royal
     ),
