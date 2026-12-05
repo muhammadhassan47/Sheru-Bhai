@@ -72,6 +72,10 @@ dependencies {
     implementation("com.google.android.filament:filament-android:1.75.0")
     implementation("com.google.android.filament:gltfio-android:1.75.0")
     implementation("com.google.android.filament:filament-utils-android:1.75.0")
+    // Video playback (Videos tab): Media3 ExoPlayer + PlayerView UI.
+    // Streams Sheru's videos from Cloudinary (see CloudinaryConfig.kt).
+    implementation("androidx.media3:media3-exoplayer:1.4.1")
+    implementation("androidx.media3:media3-ui:1.4.1")
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

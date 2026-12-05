@@ -1,6 +1,5 @@
 package com.talkingleo.app.ui
 
-import android.content.Context
 import android.content.Intent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -32,6 +31,8 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.VolumeOff
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -39,6 +40,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -60,17 +63,25 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.talkingleo.app.R
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.random.Random
 
-/** One video in Sheru's feed. Thumbnails are the app's own images for now —
- *  real videos will stream from Firebase Storage later. */
+/** One video in Sheru's feed. The thumbnail is the poster/fallback —
+ *  the real video streams from Cloudinary (see CloudinaryConfig.kt). */
 private data class SheruVideo(
     val id: Int,
+    val publicId: String,
     val title: String,
     val caption: String,
+    val music: String,
     val duration: String,
     val imageRes: Int,
     val baseLikes: Long,
@@ -99,29 +110,20 @@ private val FakeCommentsPool = listOf(
     FakeComment("@carlover_pk", "The car collection is insane 🏎️", 12900),
 )
 
-/** 10 placeholder videos. Likes are seeded per video (stable across scrolls),
- *  random from a few thousand up to 3.6 million. */
+/** Videos come from CloudinaryConfig (public IDs, titles, captions,
+ *  music, thumbnails). Likes are seeded per video (stable across
+ *  scrolls), random from a few thousand up to 3.6 million. */
 private fun buildVideoList(): List<SheruVideo> {
-    val defs = listOf(
-        Triple("Sheru's Dance Battle", "Sheru shows off his salsa moves 👑", R.drawable.mansion_double_staircase),
-        Triple("Billion Trillion Boli", "900 Billion Trillion dollars! Who can beat Sheru?", R.drawable.arena_royal),
-        Triple("Sheru's Garage Tour", "Every car in the garage is Sheru's 🏎️", R.drawable.car_hypercar_fleet),
-        Triple("Mansion Walkthrough", "Welcome to Sheru's private sky cinema 🏰", R.drawable.house_sky_cinema),
-        Triple("Sheru Roars!", "The loudest roar in the jungle 🦁", R.drawable.mansion_fountain_hall),
-        Triple("Sheru vs Tiger", "The rematch nobody asked for… Tiger wants revenge 🐅", R.drawable.arena_mars),
-        Triple("Sheru's Pool Party", "Pool, gold and a billion trillion vibes ☀️", R.drawable.mansion_royal_pool),
-        Triple("Future Mansion Tour", "Sheru's mansion from the year 3000 🚀", R.drawable.mansion_futuristic_atrium),
-        Triple("Flying Car Ride", "Sheru takes the neon flying car for a spin ✨", R.drawable.car_flying_neon),
-        Triple("Diamond Vault Heist", "Sheru opens the diamond vault 💎", R.drawable.arena_diamond_vault),
-    )
-    return defs.mapIndexed { idx, (title, caption, imageRes) ->
+    return CloudinaryConfig.VIDEOS.mapIndexed { idx, item ->
         val rnd = Random(20261205L + idx * 7919L)
         SheruVideo(
             id = idx,
-            title = title,
-            caption = caption,
+            publicId = item.publicId,
+            title = item.title,
+            caption = item.caption,
+            music = item.music,
             duration = "0:${20 + rnd.nextInt(11)}",
-            imageRes = imageRes,
+            imageRes = item.thumbnailRes,
             baseLikes = 5_000L + rnd.nextInt(3_595_001),
             commentCount = 1_200L + rnd.nextInt(118_000),
         )
@@ -158,8 +160,9 @@ private fun formatCount(count: Long): String {
  * full-screen video per page, swipe up/down to the next one, looping
  * forever (the list repeats, so it never ends). Double-tap to like with
  * the big heart pop, like button toggles, comments open a bottom sheet.
- * Videos themselves stream from Firebase later — thumbnails are the app's
- * own images for now.
+ * Videos stream from Cloudinary (ExoPlayer) when CloudinaryConfig has a
+ * real cloud name; otherwise the thumbnail shows as a poster, so the
+ * feed still looks good before any video is uploaded.
  */
 @Composable
 fun VideosScreen() {
@@ -190,6 +193,7 @@ fun VideosScreen() {
             val isLiked = liked[video.id] == true
             VideoPage(
                 video = video,
+                isCurrent = page == pagerState.currentPage,
                 isLiked = isLiked,
                 likeCount = video.baseLikes + if (isLiked) 1 else 0,
                 onLikeToggle = { liked[video.id] = !isLiked },
@@ -239,10 +243,15 @@ fun VideosScreen() {
     }
 }
 
-/** One full-screen video page in the feed. */
+/** One full-screen video page in the feed.
+ *  Only the current page plays its Cloudinary video (ExoPlayer, looped,
+ *  muted by default with a tap-to-unmute button). Every other page — and
+ *  any page whose video is missing or fails to load — shows the thumbnail
+ *  image instead, so the feed never shows a black screen. */
 @Composable
 private fun VideoPage(
     video: SheruVideo,
+    isCurrent: Boolean,
     isLiked: Boolean,
     likeCount: Long,
     onLikeToggle: () -> Unit,
@@ -250,6 +259,7 @@ private fun VideoPage(
     onCommentClick: () -> Unit,
     onShareClick: () -> Unit,
 ) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     // Big double-tap heart animation (scale pop + fade).
     val heartScale = remember { Animatable(0f) }
@@ -269,13 +279,58 @@ private fun VideoPage(
         }
     }
 
+    // Playback state. hasError resets whenever the page becomes current
+    // again, so a video that failed once is retried on the next visit.
+    var hasError by remember(video.publicId, isCurrent) { mutableStateOf(false) }
+    var muted by remember(video.publicId) { mutableStateOf(true) }
+    val showPlayer = isCurrent && CloudinaryConfig.isConfigured && !hasError
+
     Box(modifier = Modifier.fillMaxSize()) {
-        Image(
-            painter = painterResource(video.imageRes),
-            contentDescription = video.title,
-            modifier = Modifier.fillMaxSize(),
-            contentScale = ContentScale.Crop
-        )
+        if (showPlayer) {
+            // Real video: ExoPlayer in a PlayerView. Created only for the
+            // current page and released as soon as the page leaves.
+            val player = remember(video.publicId) {
+                ExoPlayer.Builder(context).build().apply {
+                    setMediaItem(
+                        MediaItem.fromUri(CloudinaryConfig.videoUrl(video.publicId))
+                    )
+                    repeatMode = Player.REPEAT_MODE_ONE
+                    playWhenReady = true
+                    volume = if (muted) 0f else 1f
+                    addListener(object : Player.Listener {
+                        override fun onPlayerError(error: PlaybackException) {
+                            hasError = true
+                        }
+                    })
+                    prepare()
+                }
+            }
+            DisposableEffect(player) {
+                onDispose { player.release() }
+            }
+            LaunchedEffect(muted) {
+                player.volume = if (muted) 0f else 1f
+            }
+            AndroidView(
+                factory = { ctx ->
+                    PlayerView(ctx).apply {
+                        this.player = player
+                        useController = false
+                        resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                    }
+                },
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            // Fallback poster: Cloudinary not configured yet, this page is
+            // not the current one, or the video failed to load.
+            Image(
+                painter = painterResource(video.imageRes),
+                contentDescription = video.title,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+        }
         // Dark gradients top + bottom so text and buttons stay readable.
         Box(
             modifier = Modifier
@@ -324,21 +379,43 @@ private fun VideoPage(
             )
         }
 
-        // Duration chip, top-right.
-        Box(
+        // Top-right: mute/unmute (only while a video is playing) + duration.
+        Row(
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(end = 14.dp, top = 14.dp)
-                .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
-                .padding(horizontal = 8.dp, vertical = 4.dp)
+                .padding(end = 14.dp, top = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = video.duration,
-                color = Color.White,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1
-            )
+            if (showPlayer) {
+                IconButton(
+                    onClick = { muted = !muted },
+                    modifier = Modifier
+                        .size(36.dp)
+                        .background(Color.Black.copy(alpha = 0.6f), CircleShape)
+                ) {
+                    Icon(
+                        imageVector = if (muted) Icons.Filled.VolumeOff
+                        else Icons.Filled.VolumeUp,
+                        contentDescription = if (muted) "Unmute" else "Mute",
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+            ) {
+                Text(
+                    text = video.duration,
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
+            }
         }
 
         // Bottom-left: who posted it, title, caption, music line.
@@ -390,7 +467,7 @@ private fun VideoPage(
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
-                    text = "Sheru's Billion Trillion Anthem",
+                    text = video.music,
                     color = Color.White.copy(alpha = 0.85f),
                     fontSize = 12.sp,
                     maxLines = 1,
