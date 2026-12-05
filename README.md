@@ -1,8 +1,8 @@
 # Talking Sheru Bhai
 
 A Talking Tom-style app with an original lion character, Sheru Bhai. He
-repeats what you say in a funny squeaky voice, reads out anything you type,
-and reacts when you poke his head, belly, paw or tail.
+speaks his billion-trillion lines in his own voice, and reacts when you
+poke his head, belly, paw or tail.
 
 ## Features
 
@@ -13,8 +13,8 @@ and reacts when you poke his head, belly, paw or tail.
   suit with a gold chain, gold tie and black sunglasses.
 - **Spin him around:** drag left or right on the screen to see Sheru
   Bhai from every side — a full 360° turn.
-- **Talk-back:** tap the microphone, say something, tap again — Sheru
-  Bhai repeats it back at a high pitch while his mouth moves.
+- **Talk:** tap Talk and Sheru speaks one of his billion-trillion voice
+  lines while his mouth moves.
 - **Read my text:** type anything and Sheru Bhai reads it out loud in a
   funny voice.
 - **Touchable Sheru Bhai:** tap his head (giggle), belly (laugh), paw
@@ -37,15 +37,16 @@ and reacts when you poke his head, belly, paw or tail.
 
 - Kotlin + Jetpack Compose, single screen, portrait only.
 - Android TextToSpeech for Leo's voice (works offline with the system voice).
-- MediaRecorder + MediaPlayer with a raised playback pitch for talk-back.
+- MediaPlayer plays Sheru's recorded voice lines, and Android
+  TextToSpeech speaks his Boli bids in a funny voice.
 - The mansion background is a real image (`app/src/main/res/drawable/mansion_bg.webp`);
   the 2D fallback lion is drawn with Canvas.
 - The 3D lion is rendered with Google Filament through a manual setup
   (Engine/Renderer/Scene/View/Camera + gltfio AssetLoader) — a
   transparent swapchain, so the mansion stays visible behind him, and
   an orbit camera, so dragging spins him around.
-- No ads, no accounts, no network. Only permission: microphone
-  (RECORD_AUDIO), needed so Leo can repeat you.
+- No ads, no accounts. Only permission: internet (INTERNET), for
+  streaming videos in the Videos tab.
 
 ## 3D character (optional)
 
@@ -76,9 +77,9 @@ then the Dance button plays the real dance.
 1. Open the **TalkingLeo** folder in Android Studio (the inner folder that
    contains `settings.gradle.kts`).
 2. Let Gradle sync, then Run on a phone or emulator.
-3. The first time you tap the microphone, allow the microphone permission.
-   If the lion has no voice, install a voice in the phone's
-   Settings → Text-to-speech output.
+3. If the lion has no voice, install a voice in the phone's
+   Settings → Text-to-speech output. Videos need an internet
+   connection to stream.
 
 ## Details
 

@@ -351,10 +351,11 @@ fun SettingsScreen(
             ) {
                 Text(
                     text = "Talking Sheru Bhai is an interactive 3D lion companion app.\n" +
-                        "• Talk & Repeat: Tap the microphone to speak and Sheru Bhai repeats you in his playful voice.\n" +
+                        "• Tap Sheru: Tap him to wave, giggle, laugh, and high-five — and hear his billion-trillion voice lines.\n" +
                         "• 3D Reactions & Dances: Tap Sheru to wave, play random Sheru voice lines, or perform Salsa, Hip Hop, and emotes on his full-screen palace dance stage.\n" +
                         "• Luxury Collections: Browse Sheru's billionaire Cars and Houses galleries.\n" +
-                        "• Boli Bidding Arena: Watch Sheru compete against opponents across 5 themed arenas.",
+                        "• Boli Bidding Arena: Watch Sheru compete against opponents across 5 themed arenas.\n" +
+                        "• Videos: Watch Sheru's Shorts-style videos — like, comment, and share them.",
                     color = Color.White.copy(alpha = 0.85f),
                     fontSize = 12.sp,
                     lineHeight = 18.sp
@@ -368,9 +369,10 @@ fun SettingsScreen(
             ) {
                 Text(
                     text = "Talking Sheru Bhai respects your privacy and keeps everything on your device:\n" +
-                        "• Microphone Access (RECORD_AUDIO): Used strictly when you press the microphone button so Sheru Bhai can record and immediately play back your voice. Audio is stored only in a temporary local cache file on your device and is overwritten when you record again. It is never uploaded, transmitted, or shared with any server or third party.\n" +
-                        "• Local Preferences: App settings such as volume levels, fortune text, and in-app coin scores are saved locally on your device using Android SharedPreferences.\n" +
-                        "• No Data Collection: This app does not require an account, does not collect personal information, and does not track your location or usage across apps.",
+                        "• No Data Collection: This app does not collect any personal data, does not require an account, does not track your location, and does not track how you use the app.\n" +
+                        "• Nothing Leaves Your Device: App settings such as volume levels, fortune text, and in-app coin scores are saved only on your device. Nothing you do in the app is uploaded, transmitted, or shared with any server or third party.\n" +
+                        "• Comments Are Fictional: The comments shown in the Videos tab are fictional and for entertainment only. Anything you type as a comment stays on your device — it is never uploaded, transmitted, or shared with anyone.\n" +
+                        "• AI-Created Content: All voices, characters, videos, and images in this app are created by the developer using AI and are for entertainment purposes only.",
                     color = Color.White.copy(alpha = 0.85f),
                     fontSize = 12.sp,
                     lineHeight = 18.sp

@@ -246,7 +246,7 @@ fun TalkingScreen() {
 
     var lionName by remember { mutableStateOf(prefs.getString("leo_name", "Sheru Bhai") ?: "Sheru Bhai") }
     var typedText by remember { mutableStateOf("") }
-    var status by remember { mutableStateOf("Tap Sheru Bhai, or press the mic and talk to him!") }
+    var status by remember { mutableStateOf("Tap Sheru Bhai to see his reactions!") }
     var isTalking by remember { mutableStateOf(false) }
     var roaring by remember { mutableStateOf(false) }
     var reaction by remember { mutableStateOf(Reaction.NONE) }
@@ -1354,8 +1354,8 @@ fun TalkingScreen() {
                     .statusBarsPadding()
                     .displayCutoutPadding()
                     .padding(top = 64.dp, end = 12.dp),
-                shape = RoundedCornerShape(20.dp),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                shape = RoundedCornerShape(16.dp),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color.Black.copy(alpha = 0.56f),
                     contentColor = Color.White
@@ -1364,7 +1364,7 @@ fun TalkingScreen() {
             ) {
                 Text(
                     text = "🏆 Trophy Room ($ownedTrophyCount/${AllTrophies.size})",
-                    fontSize = 12.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1
                 )

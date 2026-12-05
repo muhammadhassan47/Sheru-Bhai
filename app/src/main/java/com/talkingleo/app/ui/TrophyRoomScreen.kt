@@ -76,7 +76,7 @@ val AllTrophies = listOf(
     TrophyItem("gold_stone", "24K Gold Stone", "🪨", TrophyRarity.COMMON),
     TrophyItem("golden_coin", "Golden Coin", "🪙", TrophyRarity.COMMON),
     TrophyItem("million_bill", "Million Dollar Bill", "💵", TrophyRarity.COMMON),
-    TrophyItem("golden_mic", "Golden Microphone", "🎤", TrophyRarity.COMMON),
+    TrophyItem("golden_mic", "Golden Spotlight", "🌟", TrophyRarity.COMMON),
     TrophyItem("golden_shoe", "Golden Shoe", "👞", TrophyRarity.COMMON),
     TrophyItem("champion_medal", "Champion Medal", "🥇", TrophyRarity.COMMON),
     TrophyItem("golden_sunglasses", "Golden Sunglasses", "🕶️", TrophyRarity.COMMON),
@@ -205,6 +205,7 @@ fun trophyIconRes(trophy: TrophyItem): Int {
         "watch" in key -> R.drawable.gi_watch
         "hourglass" in key -> R.drawable.gi_hourglass
         "shield" in key -> R.drawable.gi_shield
+        "golden_mic" in key -> R.drawable.trophy_star
         "mic" in key -> R.drawable.gi_mic
         "guitar" in key -> R.drawable.gi_guitar
         "piano" in key -> R.drawable.gi_piano
