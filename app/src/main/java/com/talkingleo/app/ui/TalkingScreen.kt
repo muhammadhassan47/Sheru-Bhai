@@ -1247,58 +1247,61 @@ fun TalkingScreen() {
         }
 
         // Persistent top bar: Settings icon (top-left) + Fortune pill (top-right).
-        Row(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .displayCutoutPadding()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (currentTab == "Settings") {
-                IconButton(
-                    onClick = { currentTab = lastNonSettingsTab },
-                    modifier = Modifier
-                        .size(40.dp)
-                        .background(Color(0xFFFFD54F), CircleShape)
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                        tint = Color(0xFF4E342E),
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-            } else {
-                IconButton(
-                    onClick = { onNavClick("Settings") },
-                    modifier = Modifier
-                        .size(40.dp)
-                        .background(Color.Black.copy(alpha = 0.56f), CircleShape)
-                        .border(1.dp, Color(0xFFFFD54F).copy(alpha = 0.5f), CircleShape)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Settings,
-                        contentDescription = "Settings",
-                        tint = Color(0xFFFFD54F),
-                        modifier = Modifier.size(21.dp)
-                    )
-                }
-            }
-
-            if (currentTab != "Dances") {
-                Spacer(modifier = Modifier.width(10.dp))
-
-                FortunePill(
-                    text = fortuneText,
-                    isLandscape = isLandscape,
-                    onClick = {
-                        fortuneDraft = fortuneText
-                        showFortuneDialog = true
+        // Hidden on the Videos tab — no Settings button, no fortune pill there.
+        if (currentTab != "Videos") {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .displayCutoutPadding()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (currentTab == "Settings") {
+                    IconButton(
+                        onClick = { currentTab = lastNonSettingsTab },
+                        modifier = Modifier
+                            .size(40.dp)
+                            .background(Color(0xFFFFD54F), CircleShape)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back",
+                            tint = Color(0xFF4E342E),
+                            modifier = Modifier.size(22.dp)
+                        )
                     }
-                )
+                } else {
+                    IconButton(
+                        onClick = { onNavClick("Settings") },
+                        modifier = Modifier
+                            .size(40.dp)
+                            .background(Color.Black.copy(alpha = 0.56f), CircleShape)
+                            .border(1.dp, Color(0xFFFFD54F).copy(alpha = 0.5f), CircleShape)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Settings,
+                            contentDescription = "Settings",
+                            tint = Color(0xFFFFD54F),
+                            modifier = Modifier.size(21.dp)
+                        )
+                    }
+                }
+
+                if (currentTab != "Dances") {
+                    Spacer(modifier = Modifier.width(10.dp))
+
+                    FortunePill(
+                        text = fortuneText,
+                        isLandscape = isLandscape,
+                        onClick = {
+                            fortuneDraft = fortuneText
+                            showFortuneDialog = true
+                        }
+                    )
+                }
             }
         }
 

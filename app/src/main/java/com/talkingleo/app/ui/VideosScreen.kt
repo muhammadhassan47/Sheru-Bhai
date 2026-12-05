@@ -6,6 +6,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,12 +26,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChatBubble
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.VolumeOff
 import androidx.compose.material.icons.filled.VolumeUp
@@ -43,6 +46,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -55,12 +59,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -72,6 +80,7 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import kotlin.random.Random
 
 /** One video in Sheru's feed. The thumbnail is the poster/fallback —
@@ -82,7 +91,6 @@ private data class SheruVideo(
     val title: String,
     val caption: String,
     val music: String,
-    val duration: String,
     val imageRes: Int,
     val baseLikes: Long,
     val commentCount: Long,
@@ -122,7 +130,6 @@ private fun buildVideoList(): List<SheruVideo> {
             title = item.title,
             caption = item.caption,
             music = item.music,
-            duration = "0:${20 + rnd.nextInt(11)}",
             imageRes = item.thumbnailRes,
             baseLikes = 5_000L + rnd.nextInt(3_595_001),
             commentCount = 1_200L + rnd.nextInt(118_000),
@@ -216,23 +223,6 @@ fun VideosScreen() {
             )
         }
 
-        // Small top chip, like the Shorts top bar.
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(start = 14.dp, top = 14.dp)
-                .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
-                .padding(horizontal = 12.dp, vertical = 6.dp)
-        ) {
-            Text(
-                text = "🎬 Sheru's Videos",
-                color = Color(0xFFFFD54F),
-                fontSize = 13.sp,
-                fontWeight = FontWeight.ExtraBold,
-                maxLines = 1
-            )
-        }
-
         val sheetVideo = commentsVideo
         if (sheetVideo != null) {
             CommentsSheet(
@@ -283,34 +273,78 @@ private fun VideoPage(
     // again, so a video that failed once is retried on the next visit.
     var hasError by remember(video.publicId, isCurrent) { mutableStateOf(false) }
     var muted by remember(video.publicId) { mutableStateOf(true) }
+    var isPlaying by remember(video.publicId) { mutableStateOf(true) }
     val showPlayer = isCurrent && CloudinaryConfig.isConfigured && !hasError
+
+    // One stable ExoPlayer per page, held at page level (NOT inside the
+    // showPlayer branch) so the tap-to-play/pause handler, the mute button
+    // and the seek bar all talk to the SAME instance for the whole life of
+    // the page. Created once; released when the page leaves composition.
+    // Neighbour pages (the pager composes current ± 1) hold a player too,
+    // so swiping stays smooth — only the current page actually plays.
+    val player: ExoPlayer? = remember(video.publicId) {
+        if (!CloudinaryConfig.isConfigured) null else {
+            ExoPlayer.Builder(context).build().apply {
+                setMediaItem(
+                    MediaItem.fromUri(CloudinaryConfig.videoUrl(video.publicId))
+                )
+                repeatMode = Player.REPEAT_MODE_ONE
+                volume = 0f // muted by default
+                addListener(object : Player.Listener {
+                    override fun onPlayerError(error: PlaybackException) {
+                        hasError = true
+                    }
+                })
+                prepare()
+            }
+        }
+    }
+    DisposableEffect(player) {
+        onDispose { player?.release() }
+    }
+    // Only the current page plays. When a page becomes current it resumes
+    // playing (TikTok behaviour); if the player went idle after an error,
+    // prepare it again so a retried video can start.
+    LaunchedEffect(isCurrent) {
+        val p = player ?: return@LaunchedEffect
+        if (isCurrent) {
+            if (p.playbackState == Player.STATE_IDLE) p.prepare()
+            isPlaying = true
+            p.playWhenReady = true
+        } else {
+            p.playWhenReady = false
+        }
+    }
+
+    // Play/pause flash icon (centre, TikTok style).
+    val flashScale = remember { Animatable(0f) }
+    val flashAlpha = remember { Animatable(0f) }
+    var flashIcon by remember { mutableStateOf(Icons.Filled.Pause) }
+    var flashTick by remember { mutableIntStateOf(0) }
+
+    fun playFlashIcon(icon: ImageVector) {
+        flashIcon = icon
+        flashTick++
+        scope.launch {
+            flashAlpha.snapTo(0.85f)
+            flashScale.snapTo(0.7f)
+            flashScale.animateTo(1f, tween(180, easing = FastOutSlowInEasing))
+            delay(350)
+            flashAlpha.animateTo(0f, tween(250))
+            flashScale.snapTo(0f)
+        }
+    }
+
+    fun togglePlayPause() {
+        val p = player ?: return
+        val nowPlaying = !isPlaying
+        isPlaying = nowPlaying
+        p.playWhenReady = nowPlaying
+        playFlashIcon(if (nowPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow)
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         if (showPlayer) {
-            // Real video: ExoPlayer in a PlayerView. Created only for the
-            // current page and released as soon as the page leaves.
-            val player = remember(video.publicId) {
-                ExoPlayer.Builder(context).build().apply {
-                    setMediaItem(
-                        MediaItem.fromUri(CloudinaryConfig.videoUrl(video.publicId))
-                    )
-                    repeatMode = Player.REPEAT_MODE_ONE
-                    playWhenReady = true
-                    volume = if (muted) 0f else 1f
-                    addListener(object : Player.Listener {
-                        override fun onPlayerError(error: PlaybackException) {
-                            hasError = true
-                        }
-                    })
-                    prepare()
-                }
-            }
-            DisposableEffect(player) {
-                onDispose { player.release() }
-            }
-            LaunchedEffect(muted) {
-                player.volume = if (muted) 0f else 1f
-            }
             AndroidView(
                 factory = { ctx ->
                     PlayerView(ctx).apply {
@@ -347,13 +381,15 @@ private fun VideoPage(
                 )
         )
 
-        // Double-tap anywhere on the video to like (scrolling still works:
-        // detectTapGestures only fires on a real double-tap, not a swipe).
+        // Single tap toggles play/pause; double-tap likes. detectTapGestures
+        // waits out the double-tap timeout, so a double-tap never also fires
+        // onTap, and swipes still scroll the pager.
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .pointerInput(video.id) {
                     detectTapGestures(
+                        onTap = { togglePlayPause() },
                         onDoubleTap = {
                             onDoubleTapLike()
                             playBigHeart()
@@ -361,6 +397,23 @@ private fun VideoPage(
                     )
                 }
         )
+
+        // Play/pause flash icon in the centre on single tap (TikTok style).
+        if (flashTick > 0) {
+            Icon(
+                imageVector = flashIcon,
+                contentDescription = null,
+                tint = Color.White.copy(alpha = 0.9f),
+                modifier = Modifier
+                    .size(84.dp)
+                    .align(Alignment.Center)
+                    .graphicsLayer {
+                        scaleX = flashScale.value
+                        scaleY = flashScale.value
+                        alpha = flashAlpha.value
+                    }
+            )
+        }
 
         // Big heart that pops in the centre on double-tap.
         if (heartTick > 0) {
@@ -379,41 +432,31 @@ private fun VideoPage(
             )
         }
 
-        // Top-right: mute/unmute (only while a video is playing) + duration.
-        Row(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(end = 14.dp, top = 14.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (showPlayer) {
-                IconButton(
-                    onClick = { muted = !muted },
-                    modifier = Modifier
-                        .size(36.dp)
-                        .background(Color.Black.copy(alpha = 0.6f), CircleShape)
-                ) {
-                    Icon(
-                        imageVector = if (muted) Icons.Filled.VolumeOff
-                        else Icons.Filled.VolumeUp,
-                        contentDescription = if (muted) "Unmute" else "Mute",
-                        tint = Color.White,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-            }
-            Box(
+        // Top-right: mute/unmute (only while a video is playing). The volume
+        // is set IMPERATIVELY on the same stable player instance right inside
+        // the click — never via a LaunchedEffect — so every tap flips both
+        // the state and the player's volume together, and the icon always
+        // matches the actual volume.
+        if (showPlayer) {
+            IconButton(
+                onClick = {
+                    val p = player ?: return@IconButton
+                    val newMuted = !muted
+                    muted = newMuted
+                    p.volume = if (newMuted) 0f else 1f
+                },
                 modifier = Modifier
-                    .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                    .align(Alignment.TopEnd)
+                    .padding(end = 14.dp, top = 72.dp)
+                    .size(36.dp)
+                    .background(Color.Black.copy(alpha = 0.6f), CircleShape)
             ) {
-                Text(
-                    text = video.duration,
-                    color = Color.White,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1
+                Icon(
+                    imageVector = if (muted) Icons.Filled.VolumeOff
+                    else Icons.Filled.VolumeUp,
+                    contentDescription = if (muted) "Unmute" else "Mute",
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp)
                 )
             }
         }
@@ -545,6 +588,117 @@ private fun VideoPage(
                     maxLines = 1
                 )
             }
+        }
+
+        // Red seek bar: thin progress line just above the bottom nav.
+        // Drag it to seek forward/backward in the video.
+        if (showPlayer) {
+            VideoSeekBar(
+                player = player,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 88.dp)
+            )
+        }
+    }
+}
+
+/** Thin red seek bar (TikTok style) just above the bottom navigation.
+ *  Shows playback progress and lets the user drag to seek forward or
+ *  backward. Polls the player's position ~5x/sec; while the user drags,
+ *  polled updates are ignored so the bar follows the finger instead of
+ *  fighting it. Kept in its own composable so the 200ms polling only
+ *  recomposes this small bar, never the whole video page. */
+@Composable
+private fun VideoSeekBar(
+    player: ExoPlayer?,
+    modifier: Modifier = Modifier,
+) {
+    val seekRed = Color(0xFFFE2C55)
+    var progress by remember { mutableFloatStateOf(0f) }
+    var isScrubbing by remember { mutableStateOf(false) }
+    var scrubFraction by remember { mutableFloatStateOf(0f) }
+    var barWidthPx by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
+    val shownFraction = (if (isScrubbing) scrubFraction else progress).coerceIn(0f, 1f)
+
+    // Poll position while the page is alive; skipped while dragging.
+    LaunchedEffect(player) {
+        val p = player ?: return@LaunchedEffect
+        while (true) {
+            if (!isScrubbing) {
+                val dur = p.duration
+                progress = if (dur > 0) {
+                    (p.currentPosition.toFloat() / dur).coerceIn(0f, 1f)
+                } else 0f
+            }
+            delay(200)
+        }
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(24.dp) // generous touch target; the line itself is 3dp
+            .onSizeChanged { barWidthPx = it.width }
+            .pointerInput(player) {
+                detectHorizontalDragGestures(
+                    onDragStart = { offset ->
+                        if (barWidthPx > 0) {
+                            isScrubbing = true
+                            scrubFraction = (offset.x / barWidthPx).coerceIn(0f, 1f)
+                        }
+                    },
+                    onHorizontalDrag = { change, _ ->
+                        if (barWidthPx > 0) {
+                            scrubFraction =
+                                (change.position.x / barWidthPx).coerceIn(0f, 1f)
+                        }
+                    },
+                    onDragEnd = {
+                        val p = player
+                        val dur = p?.duration ?: 0L
+                        if (p != null && dur > 0) {
+                            p.seekTo((scrubFraction * dur).toLong())
+                            progress = scrubFraction
+                        }
+                        isScrubbing = false
+                    },
+                    onDragCancel = { isScrubbing = false }
+                )
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        // Track.
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(3.dp)
+                .background(Color.White.copy(alpha = 0.35f))
+        )
+        // Played portion.
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .fillMaxWidth(shownFraction)
+                .height(3.dp)
+                .background(seekRed)
+        )
+        // Thumb, only while dragging.
+        if (isScrubbing) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .offset {
+                        val thumbPx = with(density) { 6.dp.toPx() }
+                        IntOffset(
+                            ((shownFraction * barWidthPx) - thumbPx).roundToInt(),
+                            0
+                        )
+                    }
+                    .size(12.dp)
+                    .background(seekRed, CircleShape)
+            )
         }
     }
 }

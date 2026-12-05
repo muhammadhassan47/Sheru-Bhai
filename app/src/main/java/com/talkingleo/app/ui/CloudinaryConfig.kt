@@ -28,8 +28,9 @@ data class VideoItem(
     val thumbnailRes: Int,
 )
 
-/** Sheru's 10 videos. The thumbnail is only a poster/fallback — once the
- *  real video is uploaded with the matching public ID, the video plays. */
+/** Sheru's videos — only the 2 real uploaded ones. The thumbnail is only
+ *  a poster/fallback — once the real video is uploaded with the matching
+ *  public ID, the video plays. */
 val VIDEOS: List<VideoItem> = listOf(
     VideoItem(
         publicId = "sheru_golden_card",
@@ -44,61 +45,5 @@ val VIDEOS: List<VideoItem> = listOf(
         caption = "Sheru buys the whole country… Ambani has entered the chat 😱",
         music = "Sheru's Billion Trillion Anthem",
         thumbnailRes = R.drawable.arena_royal
-    ),
-    VideoItem(
-        publicId = "sheru_garage",
-        title = "Sheru's Garage Tour",
-        caption = "Every car in the garage is Sheru's 🏎️",
-        music = "Sheru's Billion Trillion Anthem",
-        thumbnailRes = R.drawable.car_hypercar_fleet
-    ),
-    VideoItem(
-        publicId = "sheru_mansion_tour",
-        title = "Mansion Walkthrough",
-        caption = "Welcome to Sheru's private sky cinema 🏰",
-        music = "Sheru's Billion Trillion Anthem",
-        thumbnailRes = R.drawable.house_sky_cinema
-    ),
-    VideoItem(
-        publicId = "sheru_roar",
-        title = "Sheru Roars!",
-        caption = "The loudest roar in the jungle 🦁",
-        music = "Jungle Roar Beat",
-        thumbnailRes = R.drawable.mansion_fountain_hall
-    ),
-    VideoItem(
-        publicId = "sheru_argue",
-        title = "Sheru vs Tiger",
-        caption = "The rematch nobody asked for… Tiger wants revenge 🐅",
-        music = "Sheru's Billion Trillion Anthem",
-        thumbnailRes = R.drawable.arena_mars
-    ),
-    VideoItem(
-        publicId = "sheru_salsa",
-        title = "Sheru's Salsa Party",
-        caption = "Sheru dances salsa like a billion trillion king 💃",
-        music = "Sheru's Dance Anthem",
-        thumbnailRes = R.drawable.mansion_royal_pool
-    ),
-    VideoItem(
-        publicId = "sheru_hiphop",
-        title = "Sheru's Hip Hop Night",
-        caption = "Sheru drops beats in his futuristic mansion 🎤",
-        music = "Sheru's Hip Hop Beat",
-        thumbnailRes = R.drawable.mansion_futuristic_atrium
-    ),
-    VideoItem(
-        publicId = "sheru_wave",
-        title = "Sheru Says Hello!",
-        caption = "Wave hello to Sheru — he waves back! 👋",
-        music = "Sheru's Billion Trillion Anthem",
-        thumbnailRes = R.drawable.car_flying_neon
-    ),
-    VideoItem(
-        publicId = "sheru_talking",
-        title = "Sheru Talks!",
-        caption = "Sheru has a billion trillion things to tell you 🦁",
-        music = "Sheru's Billion Trillion Anthem",
-        thumbnailRes = R.drawable.arena_diamond_vault
     ),
 )
