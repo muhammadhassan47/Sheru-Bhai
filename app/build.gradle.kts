@@ -75,6 +75,10 @@ dependencies {
     // Video playback (Videos tab): Media3 ExoPlayer + PlayerView UI.
     // Streams Sheru's videos from Cloudinary (see CloudinaryConfig.kt).
     implementation("androidx.media3:media3-exoplayer:1.4.1")
+    // HLS (.m3u8) support is a separate module — without it ExoPlayer
+    // crashes instantly on the Videos tab with ClassNotFoundException
+    // HlsMediaSource$Factory the moment it gets an HLS URL.
+    implementation("androidx.media3:media3-exoplayer-hls:1.4.1")
     implementation("androidx.media3:media3-ui:1.4.1")
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
