@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -220,7 +221,7 @@ private fun shouldUseLowQuality(context: Context): Boolean {
     val caps = cm.getNetworkCapabilities(network) ?: return false
     if (!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) return false
     val isCellular = caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
-    val downKbps = cm.getLinkProperties(network)?.linkDownstreamBandwidthKbps ?: 0
+    val downKbps = caps.linkDownstreamBandwidthKbps
     return isCellular || (downKbps in 1 until 1500)
 }
 
