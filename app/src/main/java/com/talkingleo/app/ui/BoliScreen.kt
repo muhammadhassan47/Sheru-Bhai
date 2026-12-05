@@ -382,7 +382,7 @@ private fun BidderVisualFrame(
  * luxury prize (24K Gold Stone default), and opponent (Tiger or Bear) ->
  * Sheru and the opponent trade shuffled recorded voices and random
  * Millions/Billions/Trillions bids while the crowd softly cheers ->
- * Sheru wins with Salsa, money rain, and crowd cheering.
+ * Sheru wins with a random victory dance, money rain, and crowd cheering.
  */
 @Composable
 fun BoliScreen(
@@ -706,11 +706,12 @@ fun BoliScreen(
                 if (turn.speaker == "sheru") sheruBidIdx++ else opponentBidIdx++
                 i++
             }
-            // Sheru wins: Salsa dance, Sad_Idle for Tiger, money rain + cheering!
+            // Sheru wins: a random victory dance (Salsa / HipHop / Dance),
+            // Sad_Idle for the opponent, money rain + cheering!
             sfx.stopCrowdAmbience()
             phase = "win"
             finalBid = turns.last().bid
-            sheruActionName = "Salsa"
+            sheruActionName = listOf("Salsa", "HipHop", "Dance").random()
             sheruActionKey++
             opponentActionName = "Sad_Idle"
             opponentActionKey++
