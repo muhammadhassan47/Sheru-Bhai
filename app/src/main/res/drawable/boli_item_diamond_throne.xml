@@ -1,0 +1,145 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="128dp"
+    android:height="128dp"
+    android:viewportWidth="128"
+    android:viewportHeight="128">
+
+    <!-- Diamond halo -->
+    <path android:pathData="M64,58 m-44,0 a44,44 0 1,0 88,0 a44,44 0 1,0 -88,0">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="64"
+                android:centerY="58"
+                android:gradientRadius="44"
+                android:startColor="#5540C4FF"
+                android:endColor="#0040C4FF" />
+        </aapt:attr>
+    </path>
+
+    <!-- High platinum & crystal backrest frame -->
+    <path android:pathData="M34,28 L64,14 L94,28 L90,80 L38,80 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="34"
+                android:startY="14"
+                android:endX="94"
+                android:endY="80">
+                <item android:offset="0.0" android:color="#FFE1F5FE" />
+                <item android:offset="0.5" android:color="#FF40C4FF" />
+                <item android:offset="1.0" android:color="#FF0277BD" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Royal sapphire-velvet tufted backrest -->
+    <path android:pathData="M42,34 L64,24 L86,34 L82,76 L46,76 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="42"
+                android:startY="24"
+                android:endX="86"
+                android:endY="76">
+                <item android:offset="0.0" android:color="#FF3949AB" />
+                <item android:offset="0.6" android:color="#FF1A237E" />
+                <item android:offset="1.0" android:color="#FF0D1142" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Crown diamond crest at top -->
+    <path android:pathData="M64,6 L74,16 L64,26 L54,16 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="54"
+                android:startY="6"
+                android:endX="74"
+                android:endY="26">
+                <item android:offset="0.0" android:color="#FFFFFFFF" />
+                <item android:offset="0.5" android:color="#FF80D8FF" />
+                <item android:offset="1.0" android:color="#FF0091EA" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Seat cushion -->
+    <path android:pathData="M30,76 L98,76 L104,90 L24,90 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="24"
+                android:startY="76"
+                android:endX="104"
+                android:endY="90">
+                <item android:offset="0.0" android:color="#FF5C6BC0" />
+                <item android:offset="1.0" android:color="#FF1A237E" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Left and right diamond armrests -->
+    <path android:pathData="M22,60 L38,60 L38,94 L24,94 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="22"
+                android:startY="60"
+                android:endX="38"
+                android:endY="94">
+                <item android:offset="0.0" android:color="#FFFFFFFF" />
+                <item android:offset="0.5" android:color="#FF80DEEA" />
+                <item android:offset="1.0" android:color="#FF00838F" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M90,60 L106,60 L104,94 L90,94 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="90"
+                android:startY="60"
+                android:endX="106"
+                android:endY="94">
+                <item android:offset="0.0" android:color="#FFFFFFFF" />
+                <item android:offset="0.5" android:color="#FF80DEEA" />
+                <item android:offset="1.0" android:color="#FF00838F" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Golden-trimmed platinum throne base & legs -->
+    <path android:pathData="M24,90 L104,90 L98,104 L30,104 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="24"
+                android:startY="90"
+                android:endX="104"
+                android:endY="104">
+                <item android:offset="0.0" android:color="#FFFFF176" />
+                <item android:offset="0.5" android:color="#FFFFB300" />
+                <item android:offset="1.0" android:color="#FF8C6200" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:fillColor="#FFFFD54F"
+        android:pathData="M30,104 L42,104 L40,118 L28,118 Z M86,104 L98,104 L100,118 L88,118 Z" />
+
+    <!-- Tufted diamond buttons on backrest -->
+    <path
+        android:fillColor="#FFE0F7FA"
+        android:pathData="M54,44 L57,47 L54,50 L51,47 Z M74,44 L77,47 L74,50 L71,47 Z M64,56 L67,59 L64,62 L61,59 Z" />
+
+    <!-- Sparkles -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M30,22 L32,27 L37,29 L32,31 L30,36 L28,31 L23,29 L28,27 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M100,24 L101.5,28 L105.5,29.5 L101.5,31 L100,35 L98.5,31 L94.5,29.5 L98.5,28 Z" />
+</vector>

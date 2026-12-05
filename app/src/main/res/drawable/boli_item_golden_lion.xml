@@ -1,0 +1,107 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="128dp"
+    android:height="128dp"
+    android:viewportWidth="128"
+    android:viewportHeight="128">
+
+    <!-- Warm golden glow -->
+    <path android:pathData="M64,56 m-44,0 a44,44 0 1,0 88,0 a44,44 0 1,0 -88,0">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="64"
+                android:centerY="56"
+                android:gradientRadius="44"
+                android:startColor="#55FFCA28"
+                android:endColor="#00FFCA28" />
+        </aapt:attr>
+    </path>
+
+    <!-- Obsidian & gold plinth base -->
+    <path android:pathData="M24,104 L104,104 L110,118 L18,118 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="18"
+                android:startY="104"
+                android:endX="110"
+                android:endY="118">
+                <item android:offset="0.0" android:color="#FF3E2723" />
+                <item android:offset="0.5" android:color="#FF1A110E" />
+                <item android:offset="1.0" android:color="#FF000000" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:fillColor="#FFFFD54F"
+        android:pathData="M28,97 L100,97 L104,104 L24,104 Z" />
+
+    <!-- Golden lion mane (sunburst royal silhouette) -->
+    <path android:pathData="M64,22 L76,28 L90,26 L94,40 L104,50 L96,64 L100,78 L86,86 L82,97 L46,97 L42,86 L28,78 L32,64 L24,50 L34,40 L38,26 L52,28 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="30"
+                android:startY="22"
+                android:endX="98"
+                android:endY="97">
+                <item android:offset="0.0" android:color="#FFFFF59D" />
+                <item android:offset="0.45" android:color="#FFFFB300" />
+                <item android:offset="1.0" android:color="#FF8C5A00" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Sculpted inner golden face -->
+    <path android:pathData="M45,44 C45,35 54,32 64,32 C74,32 83,35 83,44 C85,56 79,76 64,80 C49,76 43,56 45,44 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="46"
+                android:startY="32"
+                android:endX="82"
+                android:endY="80">
+                <item android:offset="0.0" android:color="#FFFFF9C4" />
+                <item android:offset="0.55" android:color="#FFFFCA28" />
+                <item android:offset="1.0" android:color="#FFB87A00" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Eyes & noble muzzle lines -->
+    <path
+        android:fillColor="#FF5D3A00"
+        android:pathData="M52,50 L58,52 L54,55 Z M76,50 L70,52 L74,55 Z M59,62 L69,62 L64,67 Z" />
+    <path
+        android:fillColor="#FFFFF59D"
+        android:pathData="M56,69 C59,74 69,74 72,69 C68,72 60,72 56,69 Z" />
+
+    <!-- Ruby-studded royal gold crown atop lion -->
+    <path android:pathData="M46,30 L50,14 L58,23 L64,10 L70,23 L78,14 L82,30 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="46"
+                android:startY="10"
+                android:endX="82"
+                android:endY="30">
+                <item android:offset="0.0" android:color="#FFFFFFFF" />
+                <item android:offset="0.4" android:color="#FFFFD54F" />
+                <item android:offset="1.0" android:color="#FFB8860B" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Crown rubies -->
+    <path
+        android:fillColor="#FFFF1744"
+        android:pathData="M64,22 L67,25 L64,28 L61,25 Z M53,24 L55,26 L53,28 L51,26 Z M75,24 L77,26 L75,28 L73,26 Z" />
+
+    <!-- Sparkles -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M24,24 L26,29 L31,31 L26,33 L24,38 L22,33 L17,31 L22,29 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M104,20 L105.5,24 L109.5,25.5 L105.5,27 L104,31 L102.5,27 L98.5,25.5 L102.5,24 Z" />
+</vector>

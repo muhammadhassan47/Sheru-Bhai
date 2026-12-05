@@ -1,0 +1,130 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="128dp"
+    android:height="128dp"
+    android:viewportWidth="128"
+    android:viewportHeight="128">
+
+    <!-- Soft emerald aura glow behind top orb -->
+    <path android:pathData="M64,34 m-30,0 a30,30 0 1,0 60,0 a30,30 0 1,0 -60,0">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="64"
+                android:centerY="34"
+                android:gradientRadius="30"
+                android:startColor="#6600E676"
+                android:endColor="#0000E676" />
+        </aapt:attr>
+    </path>
+
+    <!-- Ornate golden shaft -->
+    <path android:pathData="M59,56 L69,56 L67,114 L61,114 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="59"
+                android:startY="56"
+                android:endX="69"
+                android:endY="114">
+                <item android:offset="0.0" android:color="#FFFFF176" />
+                <item android:offset="0.5" android:color="#FFFFB300" />
+                <item android:offset="1.0" android:color="#FF8D6E00" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Bottom pommel gem -->
+    <path android:pathData="M57,112 L71,112 L64,123 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="57"
+                android:startY="112"
+                android:endX="71"
+                android:endY="123">
+                <item android:offset="0.0" android:color="#FF69F0AE" />
+                <item android:offset="1.0" android:color="#FF00695C" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Golden royal wings / cradle -->
+    <path android:pathData="M24,42 C34,36 46,42 52,52 L58,56 L58,64 C44,62 30,54 24,42 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="24"
+                android:startY="40"
+                android:endX="58"
+                android:endY="64">
+                <item android:offset="0.0" android:color="#FFFFF59D" />
+                <item android:offset="0.6" android:color="#FFFFB300" />
+                <item android:offset="1.0" android:color="#FF7A5300" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M104,42 C94,36 82,42 76,52 L70,56 L70,64 C84,62 98,54 104,42 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="104"
+                android:startY="40"
+                android:endX="70"
+                android:endY="64">
+                <item android:offset="0.0" android:color="#FFFFF59D" />
+                <item android:offset="0.6" android:color="#FFFFB300" />
+                <item android:offset="1.0" android:color="#FF7A5300" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Jeweled golden collar -->
+    <path
+        android:fillColor="#FFFFD54F"
+        android:pathData="M50,55 L78,55 L75,63 L53,63 Z" />
+    <path
+        android:fillColor="#FF00E5FF"
+        android:pathData="M64,56 L68,59 L64,62 L60,59 Z" />
+
+    <!-- Crown prongs holding the emerald -->
+    <path
+        android:fillColor="#FFFFCA28"
+        android:pathData="M45,35 L49,54 L54,54 L51,38 Z" />
+    <path
+        android:fillColor="#FFFFCA28"
+        android:pathData="M83,35 L79,54 L74,54 L77,38 Z" />
+
+    <!-- Giant faceted Royal Emerald orb -->
+    <path android:pathData="M64,12 L82,22 L82,42 L64,53 L46,42 L46,22 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="46"
+                android:startY="12"
+                android:endX="82"
+                android:endY="53">
+                <item android:offset="0.0" android:color="#FFA7FFEB" />
+                <item android:offset="0.35" android:color="#FF00E676" />
+                <item android:offset="0.75" android:color="#FF00A152" />
+                <item android:offset="1.0" android:color="#FF004D40" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Inner emerald facet table -->
+    <path
+        android:fillColor="#55FFFFFF"
+        android:pathData="M64,18 L75,25 L75,39 L64,46 L53,39 L53,25 Z" />
+    <path
+        android:fillColor="#AAFFFFFF"
+        android:pathData="M56,22 L63,20 L58,28 L53,26 Z" />
+
+    <!-- Sparkle stars -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M34,20 L36,25 L41,27 L36,29 L34,34 L32,29 L27,27 L32,25 Z" />
+    <path
+        android:fillColor="#FFFFF59D"
+        android:pathData="M94,16 L95.5,20 L99.5,21.5 L95.5,23 L94,27 L92.5,23 L88.5,21.5 L92.5,20 Z" />
+</vector>

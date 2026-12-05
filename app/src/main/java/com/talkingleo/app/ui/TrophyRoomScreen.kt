@@ -60,13 +60,13 @@ data class TrophyItem(
     val rarity: TrophyRarity,
 )
 
-/** The full 54-trophy collection. The three auction items (Gold Stone,
+/** The full 80-trophy collection. The three auction items (Gold Stone,
  *  Diamond Crown, Mars Ruby) and the five arenas are in here, plus cars,
- *  houses, dances and more luxury prizes so there is always something
- *  left to win. Existing ids are never renamed — wins already earned
+ *  houses, dances and super-luxury prizes so there is always something
+ *  new to win. Existing ids are never renamed — wins already earned
  *  stay owned. */
 val AllTrophies = listOf(
-    // Common (30)
+    // Common (45)
     TrophyItem("gold_stone", "24K Gold Stone", "🪨", TrophyRarity.COMMON),
     TrophyItem("golden_coin", "Golden Coin", "🪙", TrophyRarity.COMMON),
     TrophyItem("million_bill", "Million Dollar Bill", "💵", TrophyRarity.COMMON),
@@ -97,7 +97,22 @@ val AllTrophies = listOf(
     TrophyItem("golden_feather", "Golden Feather", "🪶", TrophyRarity.COMMON),
     TrophyItem("lucky_coin", "Lucky Coin", "🍀", TrophyRarity.COMMON),
     TrophyItem("golden_compass", "Golden Compass", "🧭", TrophyRarity.COMMON),
-    // Rare (14)
+    TrophyItem("golden_shield", "Golden Shield", "🛡️", TrophyRarity.COMMON),
+    TrophyItem("ruby_necklace", "Ruby Necklace", "📿", TrophyRarity.COMMON),
+    TrophyItem("golden_dice", "Golden Dice", "🎲", TrophyRarity.COMMON),
+    TrophyItem("platinum_coin", "Platinum Coin", "🪙", TrophyRarity.COMMON),
+    TrophyItem("sapphire_ring", "Sapphire Ring", "💍", TrophyRarity.COMMON),
+    TrophyItem("golden_trophy_mini", "Mini Gold Trophy", "🏆", TrophyRarity.COMMON),
+    TrophyItem("golden_bow", "Golden Bow", "🏹", TrophyRarity.COMMON),
+    TrophyItem("emerald_stone", "Emerald Gemstone", "🟩", TrophyRarity.COMMON),
+    TrophyItem("diamond_pendant", "Diamond Pendant", "💎", TrophyRarity.COMMON),
+    TrophyItem("golden_anchor", "Golden Anchor", "⚓", TrophyRarity.COMMON),
+    TrophyItem("golden_horn", "Golden Horn", "📯", TrophyRarity.COMMON),
+    TrophyItem("golden_hourglass", "Golden Hourglass", "⏳", TrophyRarity.COMMON),
+    TrophyItem("golden_feather_pen", "Golden Quill", "✒️", TrophyRarity.COMMON),
+    TrophyItem("crystal_crown", "Crystal Tiara", "👑", TrophyRarity.COMMON),
+    TrophyItem("golden_ticket", "Golden VIP Ticket", "🎟️", TrophyRarity.COMMON),
+    // Rare (22)
     TrophyItem("diamond_crown", "Diamond Crown", "👑", TrophyRarity.RARE),
     TrophyItem("mars_ruby", "Mars Ruby Meteor", "💎", TrophyRarity.RARE),
     TrophyItem("emerald_scepter", "Emerald Scepter", "🔱", TrophyRarity.RARE),
@@ -112,7 +127,15 @@ val AllTrophies = listOf(
     TrophyItem("diamond_helicopter", "Diamond Helicopter", "🚁", TrophyRarity.RARE),
     TrophyItem("golden_island", "Golden Island", "🏝️", TrophyRarity.RARE),
     TrophyItem("ruby_jet", "Ruby Jet", "🛫", TrophyRarity.RARE),
-    // Legendary (10)
+    TrophyItem("cyber_hypercar", "Cyber Hypercar", "🏎️", TrophyRarity.RARE),
+    TrophyItem("laser_pistol", "Gold Laser Blaster", "🔫", TrophyRarity.RARE),
+    TrophyItem("space_station", "Orbital Station", "🛰️", TrophyRarity.RARE),
+    TrophyItem("gold_vault_chest", "Gold Vault Chest", "📦", TrophyRarity.RARE),
+    TrophyItem("diamond_sword", "Diamond Sword", "⚔️", TrophyRarity.RARE),
+    TrophyItem("moon_rover", "Lunar Rover", "🚜", TrophyRarity.RARE),
+    TrophyItem("golden_dragon", "Golden Dragon", "🐉", TrophyRarity.RARE),
+    TrophyItem("platinum_mansion", "Platinum Mansion", "🏛️", TrophyRarity.RARE),
+    // Legendary (13)
     TrophyItem("golden_lion_statue", "Golden Lion Statue", "🦁", TrophyRarity.LEGENDARY),
     TrophyItem("billionaire_yacht", "Billionaire Yacht", "🛥️", TrophyRarity.LEGENDARY),
     TrophyItem("golden_jet", "Golden Jet", "✈️", TrophyRarity.LEGENDARY),
@@ -123,6 +146,9 @@ val AllTrophies = listOf(
     TrophyItem("trillion_jet", "Trillion Jet", "🚀", TrophyRarity.LEGENDARY),
     TrophyItem("golden_universe", "Golden Universe", "🌌", TrophyRarity.LEGENDARY),
     TrophyItem("diamond_throne", "Diamond Throne", "💎", TrophyRarity.LEGENDARY),
+    TrophyItem("moon_base", "Moon Base Alpha", "🌕", TrophyRarity.LEGENDARY),
+    TrophyItem("galaxy_crown", "Galaxy Crown", "👑", TrophyRarity.LEGENDARY),
+    TrophyItem("quantum_supercomputer", "Quantum Computer", "💻", TrophyRarity.LEGENDARY),
 )
 
 /**

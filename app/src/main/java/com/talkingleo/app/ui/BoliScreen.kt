@@ -6,11 +6,19 @@ import android.content.res.AssetFileDescriptor
 import android.media.MediaPlayer
 import androidx.activity.compose.BackHandler
 import androidx.annotation.RawRes
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -62,10 +70,13 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.talkingleo.app.R
@@ -148,11 +159,15 @@ private fun generateBoliTurns(opponent: BoliOpponent): List<BoliTurn> {
     )
 }
 
-/** One mystery-box prize on the win screen (trophies only for now). */
+/** One big mystery-box prize on the win screen: unlocks a Car, House,
+ *  Bidding Item, or falls back to a Trophy / Coins when all are unlocked. */
 private data class MysteryPrize(
-    val kind: String, // "trophy" or "coins"
-    val displayText: String,
-    val coins: Int = 0,
+    val badgeText: String,
+    val title: String,
+    val subtitle: String,
+    @androidx.annotation.DrawableRes val imageRes: Int? = null,
+    val emoji: String = "🎁",
+    val accentColor: Color = Color(0xFFFFD54F),
 )
 
 /** Returns the opponent's .glb when it is in assets, else sheru.glb as a stand-in. */
@@ -351,6 +366,8 @@ fun BoliScreen(
     var phase by remember { mutableStateOf("pick") } // "pick", "battle", "win"
     var selectedArena by remember { mutableStateOf(BoliArena.ROYAL) }
     var selectedAuctionItem by remember { mutableStateOf(BoliAuctionItem.GOLD_STONE) }
+    var lockedItemHint by remember { mutableStateOf("") }
+    var unlockRefreshKey by remember { mutableIntStateOf(0) }
     var selectedOpponent by remember { mutableStateOf<BoliOpponent?>(null) }
     var opponentAsset by remember { mutableStateOf("sheru.glb") }
     var battleKey by remember { mutableIntStateOf(0) }
@@ -373,17 +390,15 @@ fun BoliScreen(
     var finalBid by remember { mutableStateOf("") }
     // Trophies newly won in this battle, shown on the win screen.
     var wonTrophies by remember { mutableStateOf<List<TrophyItem>>(emptyList()) }
-    // Car/house unlocked by this win, shown on the win screen.
-    var unlockedItem by remember { mutableStateOf<LuxuryGalleryItem?>(null) }
-    // Mystery box on the win screen: which box was picked + what it held.
-    var mysteryPicked by remember { mutableStateOf<Int?>(null) }
+    // Big Mystery Box on the win screen: tapped state + opening animation + unlocked reward.
+    var mysteryBoxTapped by remember { mutableStateOf(false) }
     var mysteryPrize by remember { mutableStateOf<MysteryPrize?>(null) }
-    // True while the picked box is playing its opening animation.
     var mysteryOpening by remember { mutableStateOf(false) }
 
     fun startBattle(opponent: BoliOpponent) {
         selectedOpponent = opponent
         opponentAsset = resolveOpponentAsset(context, opponent.assetFile)
+        lockedItemHint = ""
         isPaused = false
         sheruTalking = false
         opponentTalking = false
@@ -396,53 +411,86 @@ fun BoliScreen(
         currentSpeaker = ""
         finalBid = ""
         wonTrophies = emptyList()
-        unlockedItem = null
-        mysteryPicked = null
+        mysteryBoxTapped = false
         mysteryPrize = null
         mysteryOpening = false
         phase = "battle"
         battleKey++
     }
 
-    /** Tapping a mystery box starts its opening animation; the prize is
-     *  rolled a moment later (see the LaunchedEffect on mysteryPicked). */
-    fun pickMysteryBox(index: Int) {
-        if (mysteryPicked != null) return
-        mysteryPicked = index
+    /** Tapping the big mystery box starts its opening animation; the unlock is
+     *  rolled a moment later (see the LaunchedEffect on mysteryBoxTapped). */
+    fun openMysteryBox() {
+        if (mysteryBoxTapped) return
+        mysteryBoxTapped = true
         mysteryOpening = true
+        try { sfx.playPop() } catch (_: Exception) { }
     }
 
-    /** Rolls the mystery-box prize after the opening animation: a random
-     *  unowned trophy (rare/legendary preferred), or +1000 coins when the
-     *  Trophy Room is complete. */
+    /** Unlocks either a House, Car, or Bidding Item when the box opens; falls
+     *  back to a Rare/Legendary Trophy or +1000 coins if everything is owned. */
     fun rollMysteryPrize() {
-        // 60% of the time prefer a rare/legendary trophy, otherwise any
-        // unowned trophy. Falls back to +1000 coins when the room is full.
-        val trophy = if (Random.nextInt(100) < 60) {
-            TrophyRoomRepository.awardRandomRareOrLegendary(context)
-                ?: TrophyRoomRepository.awardRandomUnowned(context)
-        } else {
-            TrophyRoomRepository.awardRandomUnowned(context)
-        }
-        if (trophy != null) {
-            mysteryPrize = MysteryPrize(
-                "trophy",
-                "🏆 ${trophy.title} (${trophy.rarity.label}) — added to your Trophy Room!"
+        val reward = CollectionUnlockRepository.unlockRandomReward(context)
+        mysteryPrize = when (reward) {
+            is MysteryUnlockReward.Car -> MysteryPrize(
+                badgeText = "🏎️ CAR UNLOCKED!",
+                title = reward.item.title,
+                subtitle = "${reward.item.priceTag} • Added to Sheru's Garage!",
+                imageRes = reward.item.imageRes,
+                accentColor = Color(0xFFFFD54F),
             )
-        } else {
-            onWin(1000)
-            mysteryPrize = MysteryPrize(
-                "coins",
-                "🪙 +1000 coins! (Trophy Room complete!)"
+            is MysteryUnlockReward.House -> MysteryPrize(
+                badgeText = "🏰 HOUSE UNLOCKED!",
+                title = reward.item.title,
+                subtitle = "${reward.item.priceTag} • Added to Sheru's Mansions!",
+                imageRes = reward.item.imageRes,
+                accentColor = Color(0xFF80DEEA),
             )
+            is MysteryUnlockReward.BiddingItem -> {
+                unlockRefreshKey++
+                MysteryPrize(
+                    badgeText = "💎 BIDDING ITEM UNLOCKED!",
+                    title = reward.item.title,
+                    subtitle = "Now selectable in the Boli Arena!",
+                    imageRes = reward.item.imageRes,
+                    accentColor = reward.item.accent,
+                )
+            }
+            null -> {
+                val trophy = if (Random.nextInt(100) < 60) {
+                    TrophyRoomRepository.awardRandomRareOrLegendary(context)
+                        ?: TrophyRoomRepository.awardRandomUnowned(context)
+                } else {
+                    TrophyRoomRepository.awardRandomUnowned(context)
+                }
+                if (trophy != null) {
+                    MysteryPrize(
+                        badgeText = "🏆 TROPHY UNLOCKED!",
+                        title = trophy.title,
+                        subtitle = "${trophy.rarity.label} • Added to Trophy Room!",
+                        emoji = trophy.emoji,
+                        accentColor = trophy.rarity.color,
+                    )
+                } else {
+                    onWin(1000)
+                    MysteryPrize(
+                        badgeText = "🪙 BONUS COINS!",
+                        title = "+1000 Coins!",
+                        subtitle = "All Houses, Cars, Bidding Items & Trophies unlocked!",
+                        emoji = "🪙",
+                        accentColor = Color(0xFFFFD54F),
+                    )
+                }
+            }
         }
         mysteryOpening = false
+        try { sfx.playTaDa() } catch (_: Exception) { }
     }
 
-    // Once a box is picked, play its opening animation, then reveal the prize.
-    LaunchedEffect(mysteryPicked) {
-        if (mysteryPicked != null && mysteryPrize == null) {
-            delay(700)
+    // Once the big box is tapped, play its opening animation, then reveal the unlock.
+    LaunchedEffect(mysteryBoxTapped) {
+        if (mysteryBoxTapped && mysteryPrize == null) {
+            delay(850)
             rollMysteryPrize()
         }
     }
@@ -481,11 +529,11 @@ fun BoliScreen(
                 while (isPaused) delay(200)
             }
             showVs = false
-            val sheruTalkAnims = listOf("Talking", "Argue", "Talk")
-            val opponentTalkAnims = if (opponent.name == "Tiger") {
-                listOf("Talking", "Standing_Arguing")
-            } else {
-                listOf("Talking", "Argue", "Talk")
+            val sheruTalkAnims = listOf("Talking", "Argue", "Talk").shuffled()
+            val opponentTalkAnims = when (opponent.name) {
+                "Tiger" -> listOf("Talking", "Standing_Arguing").shuffled()
+                "Bear" -> listOf("Yelling", "Standing_Arguing").shuffled()
+                else -> listOf("Talking", "Argue", "Talk").shuffled()
             }
             var sheruBidIdx = 0
             var opponentBidIdx = 0
@@ -558,8 +606,6 @@ fun BoliScreen(
             TrophyRoomRepository.awardRandomUnowned(context)
                 ?.let { newTrophies += it }
             wonTrophies = newTrophies
-            // Unlock the next locked car/house (one per Boli win).
-            unlockedItem = CollectionUnlockRepository.unlockNext(context)
             onWin(1000)
         } catch (_: Exception) {
             stopAllAudio()
@@ -800,9 +846,9 @@ fun BoliScreen(
 
                         Spacer(modifier = Modifier.height(10.dp))
 
-                        // Luxury auction item selector (24K Gold Stone default).
+                        // Luxury auction items (3 starter + 4 high-rich unlockables).
                         Text(
-                            text = "Bidding Item",
+                            text = "Bidding Item (${BoliAuctionItem.entries.size} Treasures)",
                             color = Color.White.copy(alpha = 0.92f),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
@@ -815,30 +861,76 @@ fun BoliScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             items(BoliAuctionItem.entries) { item ->
+                                val isUnlocked = remember(item, unlockRefreshKey) {
+                                    CollectionUnlockRepository.isBiddingItemUnlocked(context, item)
+                                }
                                 val isSelected = item == selectedAuctionItem
-                                Box(
+                                Row(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(14.dp))
                                         .background(
-                                            if (isSelected) item.accent else Color.Black.copy(alpha = 0.62f)
+                                            when {
+                                                isSelected -> item.accent
+                                                !isUnlocked -> Color.Black.copy(alpha = 0.45f)
+                                                else -> Color.Black.copy(alpha = 0.62f)
+                                            }
                                         )
                                         .border(
                                             width = 1.dp,
-                                            color = if (isSelected) Color.White else item.accent.copy(alpha = 0.55f),
+                                            color = when {
+                                                isSelected -> Color.White
+                                                !isUnlocked -> item.accent.copy(alpha = 0.28f)
+                                                else -> item.accent.copy(alpha = 0.55f)
+                                            },
                                             shape = RoundedCornerShape(14.dp)
                                         )
-                                        .clickable { selectedAuctionItem = item }
-                                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                                        .clickable {
+                                            if (isUnlocked) {
+                                                selectedAuctionItem = item
+                                                lockedItemHint = ""
+                                            } else {
+                                                try { sfx.playPop() } catch (_: Exception) { }
+                                                lockedItemHint =
+                                                    "🔒 Win & open the Mystery Box to unlock ${item.title}!"
+                                            }
+                                        }
+                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
+                                    Image(
+                                        painter = painterResource(item.imageRes),
+                                        contentDescription = item.title,
+                                        modifier = Modifier
+                                            .size(22.dp)
+                                            .alpha(if (isUnlocked) 1f else 0.45f),
+                                        contentScale = ContentScale.Fit
+                                    )
                                     Text(
-                                        text = item.title,
-                                        color = if (isSelected) Color(0xFF3E2723) else Color.White,
+                                        text = if (isUnlocked) item.title else "🔒 ${item.title}",
+                                        color = when {
+                                            isSelected -> Color(0xFF3E2723)
+                                            !isUnlocked -> Color.White.copy(alpha = 0.65f)
+                                            else -> Color.White
+                                        },
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 1
                                     )
                                 }
                             }
+                        }
+                        if (lockedItemHint.isNotBlank()) {
+                            Text(
+                                text = lockedItemHint,
+                                color = Color(0xFFFFD54F),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 4.dp)
+                            )
                         }
                     }
                 }
@@ -1005,6 +1097,11 @@ fun BoliScreen(
                                         assetName = opponentAsset,
                                         loopAction = phase == "win",
                                         talkAnimName = opponentTalkAnim,
+                                        idleAnimName = when (selectedOpponent?.name) {
+                                            "Tiger" -> "Happy_Idle"
+                                            "Bear" -> "Natural_Idle"
+                                            else -> "Idle"
+                                        },
                                         cameraDistance = stageDistance,
                                         cameraTargetY = stageTargetY
                                     )
@@ -1145,131 +1242,247 @@ fun BoliScreen(
 
                 @Composable
                 fun MysteryBoxPanel(modifier: Modifier = Modifier) {
-                    // Boxes pop in one after another when the win screen appears.
                     var entered by remember { mutableStateOf(false) }
                     LaunchedEffect(Unit) {
-                        delay(150)
+                        delay(120)
                         entered = true
                     }
-                    // The picked box pops open; the prize pops in after it.
+
+                    val idlePulse = rememberInfiniteTransition(label = "big_mystery_idle")
+                    val idleBreath by idlePulse.animateFloat(
+                        initialValue = 0.96f,
+                        targetValue = 1.05f,
+                        animationSpec = infiniteRepeatable(
+                            tween(900, easing = FastOutSlowInEasing),
+                            RepeatMode.Reverse
+                        ),
+                        label = "idle_breath"
+                    )
+                    val idleTilt by idlePulse.animateFloat(
+                        initialValue = -2.5f,
+                        targetValue = 2.5f,
+                        animationSpec = infiniteRepeatable(
+                            tween(650, easing = LinearEasing),
+                            RepeatMode.Reverse
+                        ),
+                        label = "idle_tilt"
+                    )
+                    val openingShake by idlePulse.animateFloat(
+                        initialValue = -11f,
+                        targetValue = 11f,
+                        animationSpec = infiniteRepeatable(
+                            tween(90, easing = LinearEasing),
+                            RepeatMode.Reverse
+                        ),
+                        label = "opening_shake"
+                    )
+                    val glowAlpha by idlePulse.animateFloat(
+                        initialValue = 0.45f,
+                        targetValue = 0.95f,
+                        animationSpec = infiniteRepeatable(
+                            tween(700, easing = LinearEasing),
+                            RepeatMode.Reverse
+                        ),
+                        label = "glow_alpha"
+                    )
+
+                    val enterScale by animateFloatAsState(
+                        targetValue = if (entered) 1f else 0.4f,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessMediumLow
+                        ),
+                        label = "big_box_enter"
+                    )
+                    val openBurstScale by animateFloatAsState(
+                        targetValue = when {
+                            mysteryOpening -> 1.24f
+                            else -> 1f
+                        },
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessMedium
+                        ),
+                        label = "big_box_open"
+                    )
                     val prizeScale by animateFloatAsState(
-                        targetValue = if (mysteryPrize != null) 1f else 0.6f,
+                        targetValue = if (mysteryPrize != null) 1f else 0.55f,
                         animationSpec = spring(
                             dampingRatio = Spring.DampingRatioMediumBouncy,
                             stiffness = Spring.StiffnessLow
                         ),
                         label = "prize_pop"
                     )
+                    val prizeAlpha by animateFloatAsState(
+                        targetValue = if (mysteryPrize != null) 1f else 0f,
+                        animationSpec = tween(durationMillis = 320),
+                        label = "prize_alpha"
+                    )
+
                     Column(
                         modifier = modifier,
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(
-                            text = "🎁 MYSTERY BOX — pick one!",
-                            color = Color(0xFFFFD54F),
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            for (i in 0..2) {
-                                val picked = mysteryPicked == i
-                                // Staggered entrance: each box springs in after the last.
-                                var boxVisible by remember { mutableStateOf(false) }
-                                LaunchedEffect(entered) {
-                                    if (entered) {
-                                        delay(i * 140L)
-                                        boxVisible = true
-                                    }
-                                }
-                                val enterScale by animateFloatAsState(
-                                    targetValue = if (boxVisible) 1f else 0.4f,
-                                    animationSpec = spring(
-                                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                                        stiffness = Spring.StiffnessMediumLow
-                                    ),
-                                    label = "box_enter_$i"
-                                )
-                                val enterAlpha by animateFloatAsState(
-                                    targetValue = if (boxVisible) 1f else 0f,
-                                    animationSpec = tween(durationMillis = 250),
-                                    label = "box_alpha_$i"
-                                )
-                                // Opening: the picked box grows and tilts, then
-                                // the prize pops in above it.
-                                val openScale by animateFloatAsState(
-                                    targetValue = if (picked && mysteryOpening) 1.22f else 1f,
-                                    animationSpec = spring(
-                                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                                        stiffness = Spring.StiffnessMedium
-                                    ),
-                                    label = "box_open_$i"
-                                )
-                                val openRotation by animateFloatAsState(
-                                    targetValue = if (picked && mysteryOpening) -7f else 0f,
-                                    animationSpec = spring(
-                                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                                        stiffness = Spring.StiffnessMedium
-                                    ),
-                                    label = "box_rotate_$i"
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .size(108.dp)
-                                        .scale(enterScale * openScale)
-                                        .rotate(openRotation)
-                                        .alpha(
-                                            enterAlpha * if (mysteryPicked == null || picked) 1f else 0.35f
-                                        )
-                                        .clip(RoundedCornerShape(18.dp))
-                                        .background(
-                                            if (mysteryPicked == null || picked) Color(0xFFFFD54F)
-                                            else Color.Black.copy(alpha = 0.5f)
-                                        )
-                                        .border(
-                                            3.dp,
-                                            Color(0xFFB8860B),
-                                            RoundedCornerShape(18.dp)
-                                        )
-                                        .clickable(enabled = mysteryPicked == null) {
-                                            pickMysteryBox(i)
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = if (picked) "🎉" else "🎁",
-                                        fontSize = 52.sp
+                        val prize = mysteryPrize
+                        if (prize == null) {
+                            Text(
+                                text = if (mysteryOpening) {
+                                    "✨ OPENING MYSTERY BOX..."
+                                } else {
+                                    "🎁 MYSTERY BOX — TAP TO OPEN!"
+                                },
+                                color = Color(0xFFFFD54F),
+                                fontSize = if (isLandscape) 13.sp else 15.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1
+                            )
+
+                            val boxSize = if (isLandscape) 118.dp else 148.dp
+                            val currentScale = enterScale * openBurstScale *
+                                (if (!mysteryBoxTapped) idleBreath else 1f)
+                            val currentRot = when {
+                                mysteryOpening -> openingShake
+                                !mysteryBoxTapped -> idleTilt
+                                else -> 0f
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .size(boxSize + 24.dp)
+                                    .clickable(enabled = !mysteryBoxTapped) { openMysteryBox() },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                // Expanding golden aura behind the big mystery box.
+                                Canvas(modifier = Modifier.fillMaxSize()) {
+                                    drawCircle(
+                                        brush = Brush.radialGradient(
+                                            listOf(
+                                                Color(0xFFFFD54F).copy(
+                                                    alpha = if (mysteryOpening) 0.78f else glowAlpha * 0.45f
+                                                ),
+                                                Color.Transparent
+                                            ),
+                                            center = center,
+                                            radius = size.minDimension * 0.5f
+                                        ),
+                                        radius = size.minDimension * 0.5f
                                     )
                                 }
-                                if (i < 2) Spacer(modifier = Modifier.width(14.dp))
+
+                                Box(
+                                    modifier = Modifier
+                                        .size(boxSize)
+                                        .scale(currentScale)
+                                        .rotate(currentRot)
+                                        .clip(RoundedCornerShape(24.dp))
+                                        .background(
+                                            Brush.verticalGradient(
+                                                listOf(Color(0xFFFFE082), Color(0xFFFFB300))
+                                            )
+                                        )
+                                        .border(
+                                            width = 3.5.dp,
+                                            color = Color(0xFFFFF8E1),
+                                            shape = RoundedCornerShape(24.dp)
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center
+                                    ) {
+                                        Text(
+                                            text = if (mysteryOpening) "💥" else "🎁",
+                                            fontSize = if (isLandscape) 52.sp else 64.sp
+                                        )
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Box(
+                                            modifier = Modifier
+                                                .background(Color(0xFF4E342E), RoundedCornerShape(10.dp))
+                                                .padding(horizontal = 10.dp, vertical = 3.dp)
+                                        ) {
+                                            Text(
+                                                text = if (mysteryOpening) "UNLOCKING..." else "TAP TO OPEN",
+                                                color = Color(0xFFFFD54F),
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
                             }
-                        }
-                        if (mysteryOpening) {
-                            Text(
-                                text = "Opening…",
-                                color = Color.White.copy(alpha = 0.8f),
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                        if (mysteryPrize != null) {
-                            Text(
-                                text = mysteryPrize!!.displayText,
-                                color = Color.White,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                textAlign = TextAlign.Center,
+                        } else {
+                            // Animated unlocked reward card (House, Car, or Bidding Item).
+                            Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .scale(prizeScale)
-                            )
+                                    .alpha(prizeAlpha)
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(Color.Black.copy(alpha = 0.68f))
+                                    .border(2.dp, prize.accentColor, RoundedCornerShape(20.dp))
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .background(prize.accentColor, RoundedCornerShape(10.dp))
+                                        .padding(horizontal = 10.dp, vertical = 3.dp)
+                                ) {
+                                    Text(
+                                        text = prize.badgeText,
+                                        color = Color(0xFF3E2723),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        maxLines = 1
+                                    )
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    if (prize.imageRes != null) {
+                                        Image(
+                                            painter = painterResource(prize.imageRes),
+                                            contentDescription = prize.title,
+                                            modifier = Modifier
+                                                .size(if (isLandscape) 60.dp else 72.dp)
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(Color.Black.copy(alpha = 0.35f)),
+                                            contentScale = ContentScale.Crop
+                                        )
+                                    } else {
+                                        Text(
+                                            text = prize.emoji,
+                                            fontSize = 44.sp
+                                        )
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = prize.title,
+                                            color = Color.White,
+                                            fontSize = if (isLandscape) 14.sp else 16.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Text(
+                                            text = prize.subtitle,
+                                            color = prize.accentColor,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -1280,7 +1493,7 @@ fun BoliScreen(
                         onClick = {
                             val text =
                                 "Sheru Bhai just won the ${selectedAuctionItem.title} " +
-                                    "for $finalBid dollars! 🦁👑 Can you beat him in Boli?"
+                                        "for $finalBid dollars! 🦁👑 Can you beat him in Boli?"
                             val intent = Intent(Intent.ACTION_SEND).apply {
                                 type = "text/plain"
                                 putExtra(Intent.EXTRA_TEXT, text)
@@ -1323,8 +1536,7 @@ fun BoliScreen(
                     opponentActionName = ""
                     finalBid = ""
                     wonTrophies = emptyList()
-                    unlockedItem = null
-                    mysteryPicked = null
+                    mysteryBoxTapped = false
                     mysteryPrize = null
                     mysteryOpening = false
                 }
@@ -1388,15 +1600,6 @@ fun BoliScreen(
                                         color = Color.White,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
-                                        textAlign = TextAlign.Center
-                                    )
-                                }
-                                if (unlockedItem != null) {
-                                    Text(
-                                        text = "🎉 Unlocked: ${unlockedItem!!.title}!",
-                                        color = Color(0xFFFFD54F),
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.ExtraBold,
                                         textAlign = TextAlign.Center
                                     )
                                 }
@@ -1488,16 +1691,6 @@ fun BoliScreen(
                                     color = Color.White,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
-                            if (unlockedItem != null) {
-                                Text(
-                                    text = "🎉 Unlocked: ${unlockedItem!!.title}!",
-                                    color = Color(0xFFFFD54F),
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.ExtraBold,
                                     textAlign = TextAlign.Center,
                                     modifier = Modifier.fillMaxWidth()
                                 )

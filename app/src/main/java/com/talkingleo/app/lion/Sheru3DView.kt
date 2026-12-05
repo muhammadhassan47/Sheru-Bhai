@@ -153,6 +153,8 @@ fun Sheru3DView(
     loopAction: Boolean = false,
     // Preferred talking animation clip name when [isTalking] is true.
     talkAnimName: String = "Talk",
+    // Preferred idle animation clip name when not talking or performing an action.
+    idleAnimName: String = "Idle",
     // Camera framing distance & target height (smaller distance = bigger Sheru).
     cameraDistance: Float = 2.35f,
     cameraTargetY: Double = -0.11,
@@ -166,6 +168,7 @@ fun Sheru3DView(
     val latestActionKey = rememberUpdatedState(actionKey)
     val latestLoopAction = rememberUpdatedState(loopAction)
     val latestTalkAnim = rememberUpdatedState(talkAnimName)
+    val latestIdleAnim = rememberUpdatedState(idleAnimName)
     val latestDistance = rememberUpdatedState(cameraDistance)
     val latestTargetY = rememberUpdatedState(cameraTargetY)
     val latestAvailable = rememberUpdatedState(onModelAvailable)
@@ -234,7 +237,10 @@ fun Sheru3DView(
             holder.animator = asset.instance.animator
             holder.animNames = (0 until (holder.animator?.animationCount ?: 0))
                 .mapNotNull { holder.animator?.getAnimationName(it) }
-            (findAnim(holder.animNames, "Idle")
+            (findAnim(holder.animNames, latestIdleAnim.value)
+                ?: findAnim(holder.animNames, "Idle")
+                ?: findAnim(holder.animNames, "Natural_Idle")
+                ?: findAnim(holder.animNames, "Happy_Idle")
                 ?: findAnim(holder.animNames, "Standing_Arguing")
                 ?: holder.animNames.firstOrNull())
                 ?.let { holder.activeAnim = it }
@@ -283,7 +289,10 @@ fun Sheru3DView(
                     // Animation for this moment.
                     val animator = holder.animator
                     if (animator != null && animator.animationCount > 0) {
-                        val defaultIdle = findAnim(holder.animNames, "Idle")
+                        val defaultIdle = findAnim(holder.animNames, latestIdleAnim.value)
+                            ?: findAnim(holder.animNames, "Idle")
+                            ?: findAnim(holder.animNames, "Natural_Idle")
+                            ?: findAnim(holder.animNames, "Happy_Idle")
                             ?: findAnim(holder.animNames, "Standing_Arguing")
                             ?: holder.animNames.firstOrNull()
                             ?: "Idle"

@@ -91,6 +91,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -296,6 +297,13 @@ fun TalkingScreen() {
     var showBoli by remember { mutableStateOf(false) }
     // Trophy Room overlay, opened from the Home screen.
     var showTrophyRoom by remember { mutableStateOf(false) }
+    // Daily Lucky Spinner popup + Home button state.
+    var showDailySpinner by remember { mutableStateOf(false) }
+    var autoSpinnerPrompted by remember { mutableStateOf(false) }
+    var spinnerAvailableToday by remember {
+        mutableStateOf(DailySpinnerRepository.canSpinToday(context))
+    }
+    var unlockRefreshKey by remember { mutableIntStateOf(0) }
     // Camera orbit for the 3D lion: drag left/right to spin him around.
     var azimuthDeg by remember { mutableStateOf(0f) }
     var danceKey by remember { mutableIntStateOf(0) }
@@ -332,6 +340,16 @@ fun TalkingScreen() {
             val next = RandomFortunePresets.filter { it != fortuneText }.ifEmpty { RandomFortunePresets }.random()
             fortuneText = next
             prefs.edit().putString("sheru_fortune_text", next).apply()
+        }
+    }
+    LaunchedEffect(currentTab, showBoli, showTrophyRoom) {
+        if (currentTab == "Home" && !showBoli && !showTrophyRoom && !autoSpinnerPrompted) {
+            delay(650L)
+            autoSpinnerPrompted = true
+            if (DailySpinnerRepository.canSpinToday(context)) {
+                spinnerAvailableToday = true
+                showDailySpinner = true
+            }
         }
     }
 
@@ -1116,13 +1134,14 @@ fun TalkingScreen() {
                             verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
                             itemsIndexed(galleryItems) { index, item ->
-                                // Only the first car / first house is open.
-                                // The rest stay locked until a Boli win unlocks
-                                // the next one (cars first, then houses).
-                                val isUnlocked = if (currentTab == "Cars") {
-                                    CollectionUnlockRepository.isCarUnlocked(context, index)
-                                } else {
-                                    CollectionUnlockRepository.isHouseUnlocked(context, index)
+                                // Only the first car / first house (Sheru Mansion) is open.
+                                // The rest stay locked until a Boli win or Daily Spin unlocks them.
+                                val isUnlocked = remember(currentTab, index, unlockRefreshKey) {
+                                    if (currentTab == "Cars") {
+                                        CollectionUnlockRepository.isCarUnlocked(context, index)
+                                    } else {
+                                        CollectionUnlockRepository.isHouseUnlocked(context, index)
+                                    }
                                 }
                                 Column(
                                     modifier = Modifier
@@ -1168,7 +1187,7 @@ fun TalkingScreen() {
                                                 ) {
                                                     Text(text = "🔒", fontSize = 34.sp)
                                                     Text(
-                                                        text = "Win Boli to unlock",
+                                                        text = "Win Boli or Spin to unlock",
                                                         color = Color(0xFFFFD54F),
                                                         fontSize = 13.sp,
                                                         fontWeight = FontWeight.Bold,
@@ -1186,7 +1205,7 @@ fun TalkingScreen() {
                                         modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp)
                                     )
                                     Text(
-                                        text = if (isUnlocked) item.subtitle else "🔒 Win Boli to unlock",
+                                        text = if (isUnlocked) item.subtitle else "🔒 Win Boli or Spin to unlock",
                                         color = Color.White.copy(alpha = 0.72f),
                                         fontSize = 12.sp,
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
@@ -1258,13 +1277,49 @@ fun TalkingScreen() {
             }
         }
 
+        // Daily Spin button on Home, under the top-left Settings icon.
+        if (currentTab == "Home" && !showTrophyRoom) {
+            Button(
+                onClick = {
+                    spinnerAvailableToday = DailySpinnerRepository.canSpinToday(context)
+                    showDailySpinner = true
+                },
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .statusBarsPadding()
+                    .displayCutoutPadding()
+                    .padding(top = 64.dp, start = 12.dp),
+                shape = RoundedCornerShape(20.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (spinnerAvailableToday) Color(0xFFFFD54F) else Color.Black.copy(alpha = 0.56f),
+                    contentColor = if (spinnerAvailableToday) Color(0xFF4E342E) else Color.White
+                ),
+                border = BorderStroke(
+                    1.dp,
+                    if (spinnerAvailableToday) Color.White else Color(0xFFFFD54F).copy(alpha = 0.5f)
+                )
+            ) {
+                Text(
+                    text = if (spinnerAvailableToday) "🎡 Daily Spin" else "🎡 Spin (Done)",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1
+                )
+            }
+        }
+
         // Trophy Room button on Home, under the top-right fortune pill.
         if (currentTab == "Home" && !showTrophyRoom) {
+            val ownedTrophyCount = remember(unlockRefreshKey) {
+                TrophyRoomRepository.ownedCount(context)
+            }
             Button(
                 onClick = { showTrophyRoom = true },
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .statusBarsPadding()
+                    .displayCutoutPadding()
                     .padding(top = 64.dp, end = 12.dp),
                 shape = RoundedCornerShape(20.dp),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
@@ -1275,7 +1330,7 @@ fun TalkingScreen() {
                 border = BorderStroke(1.dp, Color(0xFFFFD54F).copy(alpha = 0.5f))
             ) {
                 Text(
-                    text = "🏆 Trophy Room (${TrophyRoomRepository.ownedCount(context)}/${AllTrophies.size})",
+                    text = "🏆 Trophy Room ($ownedTrophyCount/${AllTrophies.size})",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1
@@ -1288,10 +1343,14 @@ fun TalkingScreen() {
     // Boli battle arena: full-screen overlay on top of home.
     if (showBoli) {
         BoliScreen(
-            onBack = { showBoli = false },
+            onBack = {
+                showBoli = false
+                unlockRefreshKey++
+            },
             onWin = { amount ->
                 coins += amount
                 saveCoins()
+                unlockRefreshKey++
             },
             voiceVolume = voiceVolume,
             sfxVolume = sfxVolume
@@ -1301,6 +1360,33 @@ fun TalkingScreen() {
     // Trophy Room: full-screen overlay on top of home.
     if (showTrophyRoom) {
         TrophyRoomScreen(onBack = { showTrophyRoom = false })
+    }
+
+    // Daily Lucky Spinner popup (auto-pops once on launch if available, or via Daily Spin button).
+    if (showDailySpinner) {
+        DailySpinnerDialog(
+            onDismiss = {
+                showDailySpinner = false
+                spinnerAvailableToday = DailySpinnerRepository.canSpinToday(context)
+            },
+            onBonusCoins = { amount ->
+                coins += amount
+                saveCoins()
+            },
+            onRewardGranted = {
+                spinnerAvailableToday = DailySpinnerRepository.canSpinToday(context)
+                unlockRefreshKey++
+            },
+            onTickSound = { soundEffects.playPop() },
+            onWinSound = { isTryAgain ->
+                if (isTryAgain) {
+                    soundEffects.playPop()
+                } else {
+                    soundEffects.playTaDa()
+                    soundEffects.playWinCheer()
+                }
+            }
+        )
     }
 
     // Fortune editor / randomizer dialog (opened by tapping the top-right pill).

@@ -62,10 +62,15 @@ enum class BoliAuctionItem(
     @DrawableRes val imageRes: Int,
     /** Trophy Room id for this item (see AllTrophies in TrophyRoomScreen). */
     val trophyId: String,
+    val startsUnlocked: Boolean = false,
 ) {
-    GOLD_STONE("24K Gold Stone", Color(0xFFFFD54F), R.drawable.boli_item_gold_stone, "gold_stone"),
-    DIAMOND_CROWN("Diamond Crown", Color(0xFF80DEEA), R.drawable.boli_item_diamond_crown, "diamond_crown"),
-    MARS_RUBY("Mars Ruby Meteor", Color(0xFFFF5252), R.drawable.boli_item_mars_ruby, "mars_ruby"),
+    GOLD_STONE("24K Gold Stone", Color(0xFFFFD54F), R.drawable.boli_item_gold_stone, "gold_stone", startsUnlocked = true),
+    DIAMOND_CROWN("Diamond Crown", Color(0xFF80DEEA), R.drawable.boli_item_diamond_crown, "diamond_crown", startsUnlocked = true),
+    MARS_RUBY("Mars Ruby Meteor", Color(0xFFFF5252), R.drawable.boli_item_mars_ruby, "mars_ruby", startsUnlocked = true),
+    EMERALD_SCEPTER("Emerald Scepter", Color(0xFF00E676), R.drawable.boli_item_emerald_scepter, "emerald_scepter"),
+    GOLDEN_JET("24K Golden Jet", Color(0xFFFFCA28), R.drawable.boli_item_golden_jet, "golden_jet"),
+    DIAMOND_THRONE("Diamond Throne", Color(0xFF40C4FF), R.drawable.boli_item_diamond_throne, "diamond_throne"),
+    GOLDEN_LION("Golden Lion Statue", Color(0xFFFFAB00), R.drawable.boli_item_golden_lion, "golden_lion_statue"),
 }
 
 /** Full-screen backdrop for the selected [arena]. */

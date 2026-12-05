@@ -25,56 +25,137 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.talkingleo.app.R
 
+/** Reward unlocked from the post-match Mystery Box. */
+sealed interface MysteryUnlockReward {
+    data class Car(val item: LuxuryGalleryItem) : MysteryUnlockReward
+    data class House(val item: LuxuryGalleryItem) : MysteryUnlockReward
+    data class BiddingItem(val item: BoliAuctionItem) : MysteryUnlockReward
+}
+
 /**
- * Which cars and houses are unlocked. The FIRST car and the FIRST house are
- * always visible; every other car/house stays locked until a Boli win
- * unlocks it. Unlock order is cars first, then houses:
- * car[1], car[2], house[1], house[2], house[3] — one item per Boli win,
- * 5 wins unlocks everything. Stored as a single count in
- * SharedPreferences, same pattern as TrophyRoomRepository.
+ * Which cars, houses, and bidding items are unlocked.
+ * - Cars: ONLY the first car is visible initially; remaining cars unlock via Boli / Daily Spinner.
+ * - Houses: ONLY the first house (Sheru Mansion) is visible initially; remaining houses unlock via Boli / Daily Spinner.
+ * - Bidding items: the 3 starter items are open; the 4 high-rich items unlock via Boli / Daily Spinner.
+ * Preserves legacy [KEY_UNLOCK_COUNT] alongside per-category sets so existing progress stays intact.
  */
 object CollectionUnlockRepository {
     private const val PREFS = "sheru_collection_unlocks"
     private const val KEY_UNLOCK_COUNT = "unlock_count"
+    private const val KEY_UNLOCKED_CARS = "unlocked_car_indices"
+    private const val KEY_UNLOCKED_HOUSES = "unlocked_house_indices"
+    private const val KEY_UNLOCKED_BIDDING = "unlocked_bidding_items"
 
-    /** How many extra items (beyond the first car + first house) are unlocked. */
+    /** How many legacy sequential items (beyond the first car) were unlocked. */
     fun unlockCount(context: Context): Int {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getInt(KEY_UNLOCK_COUNT, 0)
     }
 
-    /** Total items that can be unlocked by winning Boli (5). */
+    /** Total cars + houses that can be unlocked beyond the starter ones. */
     val totalUnlockable: Int
         get() = (SheruCarCollection.size - 1) + (SheruHouseCollection.size - 1)
 
     fun isCarUnlocked(context: Context, index: Int): Boolean {
         if (index <= 0) return true
-        return unlockCount(context) >= index
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (prefs.getInt(KEY_UNLOCK_COUNT, 0) >= index) return true
+        val set = prefs.getStringSet(KEY_UNLOCKED_CARS, emptySet()) ?: emptySet()
+        return index.toString() in set
     }
 
     fun isHouseUnlocked(context: Context, index: Int): Boolean {
         if (index <= 0) return true
         val carsToUnlockFirst = SheruCarCollection.size - 1
-        return unlockCount(context) >= carsToUnlockFirst + index
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (prefs.getInt(KEY_UNLOCK_COUNT, 0) >= carsToUnlockFirst + index + 1) return true
+        val set = prefs.getStringSet(KEY_UNLOCKED_HOUSES, emptySet()) ?: emptySet()
+        return index.toString() in set
     }
 
-    /** Unlocks the NEXT locked item after a Boli win. Returns it, or null
-     *  when everything is already unlocked. */
-    fun unlockNext(context: Context): LuxuryGalleryItem? {
-        val count = unlockCount(context)
-        val next: LuxuryGalleryItem? = when {
-            count < SheruCarCollection.size - 1 ->
-                SheruCarCollection[count + 1]
-            count < totalUnlockable ->
-                SheruHouseCollection[count - (SheruCarCollection.size - 1) + 1]
-            else -> null
+    fun isBiddingItemUnlocked(context: Context, item: BoliAuctionItem): Boolean {
+        if (item.startsUnlocked) return true
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val set = prefs.getStringSet(KEY_UNLOCKED_BIDDING, emptySet()) ?: emptySet()
+        return item.name in set
+    }
+
+    /** Unlocks a specific car by [index]. Returns true if newly unlocked. */
+    fun unlockCar(context: Context, index: Int): Boolean {
+        if (index !in SheruCarCollection.indices || isCarUnlocked(context, index)) return false
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val updated = (prefs.getStringSet(KEY_UNLOCKED_CARS, emptySet()) ?: emptySet()).toMutableSet()
+        updated.add(index.toString())
+        prefs.edit().putStringSet(KEY_UNLOCKED_CARS, updated).apply()
+        return true
+    }
+
+    /** Unlocks a specific house/mansion by [index]. Returns true if newly unlocked. */
+    fun unlockHouse(context: Context, index: Int): Boolean {
+        if (index !in SheruHouseCollection.indices || isHouseUnlocked(context, index)) return false
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val updated = (prefs.getStringSet(KEY_UNLOCKED_HOUSES, emptySet()) ?: emptySet()).toMutableSet()
+        updated.add(index.toString())
+        prefs.edit().putStringSet(KEY_UNLOCKED_HOUSES, updated).apply()
+        return true
+    }
+
+    /** Unlocks a specific bidding item. Returns true if newly unlocked. */
+    fun unlockBiddingItem(context: Context, item: BoliAuctionItem): Boolean {
+        if (isBiddingItemUnlocked(context, item)) return false
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val updated = (prefs.getStringSet(KEY_UNLOCKED_BIDDING, emptySet()) ?: emptySet()).toMutableSet()
+        updated.add(item.name)
+        prefs.edit().putStringSet(KEY_UNLOCKED_BIDDING, updated).apply()
+        return true
+    }
+
+    /** Unlocks a random locked Car, House, or Bidding Item for the Mystery Box.
+     *  Returns null when every Car, House, and Bidding Item is already unlocked. */
+    fun unlockRandomReward(context: Context): MysteryUnlockReward? {
+        val lockedCars = (1 until SheruCarCollection.size).filter { !isCarUnlocked(context, it) }
+        val lockedHouses = (1 until SheruHouseCollection.size).filter { !isHouseUnlocked(context, it) }
+        val lockedBidding = BoliAuctionItem.entries.filter { !isBiddingItemUnlocked(context, it) }
+
+        val availableCategories = mutableListOf<String>()
+        if (lockedCars.isNotEmpty()) availableCategories += "car"
+        if (lockedHouses.isNotEmpty()) availableCategories += "house"
+        if (lockedBidding.isNotEmpty()) availableCategories += "bidding"
+        if (availableCategories.isEmpty()) return null
+
+        return when (availableCategories.random()) {
+            "car" -> {
+                val idx = lockedCars.first()
+                unlockCar(context, idx)
+                MysteryUnlockReward.Car(SheruCarCollection[idx])
+            }
+            "house" -> {
+                val idx = lockedHouses.first()
+                unlockHouse(context, idx)
+                MysteryUnlockReward.House(SheruHouseCollection[idx])
+            }
+            else -> {
+                val item = lockedBidding.random()
+                unlockBiddingItem(context, item)
+                MysteryUnlockReward.BiddingItem(item)
+            }
         }
-        if (next == null) return null
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putInt(KEY_UNLOCK_COUNT, count + 1)
-            .apply()
-        return next
+    }
+
+    /** Unlocks the NEXT locked car/house sequentially. Returns it, or null
+     *  when all cars and houses are already unlocked. */
+    fun unlockNext(context: Context): LuxuryGalleryItem? {
+        val nextCarIdx = (1 until SheruCarCollection.size).firstOrNull { !isCarUnlocked(context, it) }
+        if (nextCarIdx != null) {
+            unlockCar(context, nextCarIdx)
+            return SheruCarCollection[nextCarIdx]
+        }
+        val nextHouseIdx = (1 until SheruHouseCollection.size).firstOrNull { !isHouseUnlocked(context, it) }
+        if (nextHouseIdx != null) {
+            unlockHouse(context, nextHouseIdx)
+            return SheruHouseCollection[nextHouseIdx]
+        }
+        return null
     }
 }
 
