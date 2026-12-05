@@ -1,3 +1,8 @@
+@file:OptIn(androidx.media3.common.util.UnstableApi::class)
+// Media3 marks DefaultLoadControl / setLoadControl (used for the bigger
+// video buffer) as an opt-in unstable API — this file-level opt-in covers
+// all of those usages so they compile without per-call annotations.
+
 package com.talkingleo.app.ui
 
 import android.content.Context
