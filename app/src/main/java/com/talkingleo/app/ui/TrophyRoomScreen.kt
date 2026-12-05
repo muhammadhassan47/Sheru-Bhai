@@ -2,6 +2,7 @@ package com.talkingleo.app.ui
 
 import android.content.Context
 import androidx.activity.compose.BackHandler
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -35,10 +36,12 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.talkingleo.app.R
 import kotlin.random.Random
 
 /** Rarity of a trophy. [weight] controls the random drop chance — a lower
@@ -150,6 +153,36 @@ val AllTrophies = listOf(
     TrophyItem("galaxy_crown", "Galaxy Crown", "👑", TrophyRarity.LEGENDARY),
     TrophyItem("quantum_supercomputer", "Quantum Computer", "💻", TrophyRarity.LEGENDARY),
 )
+
+/** Real icon for a trophy, picked by category keywords in its id/title.
+ *  The icons are Lucide icons (ISC licence, free) converted to Android
+ *  vector drawables in res/drawable/ic_*.xml — one icon per category,
+ *  tinted by rarity in the card, instead of a plain emoji. */
+@DrawableRes
+fun trophyIconRes(trophy: TrophyItem): Int {
+    val key = (trophy.id + " " + trophy.title).lowercase()
+    return when {
+        "crown" in key || "tiara" in key -> R.drawable.ic_crown
+        "car" in key || "hypercar" in key -> R.drawable.ic_car
+        "jet" in key || "rocket" in key || "helicopter" in key || "rover" in key -> R.drawable.ic_rocket
+        "yacht" in key || "anchor" in key -> R.drawable.ic_anchor
+        "house" in key || "mansion" in key || "palace" in key || "throne" in key ||
+                "island" in key || "base" in key -> R.drawable.ic_home
+        "gem" in key || "diamond" in key || "ruby" in key || "emerald" in key ||
+                "sapphire" in key || "stone" in key || "necklace" in key ||
+                "ring" in key || "pendant" in key || "crystal" in key -> R.drawable.ic_gem
+        "medal" in key -> R.drawable.ic_medal
+        "star" in key || "universe" in key || "galaxy" in key || "moon" in key ||
+                "space" in key || "phoenix" in key -> R.drawable.ic_star
+        "coin" in key || "bill" in key || "money" in key -> R.drawable.ic_coins
+        "key" in key -> R.drawable.ic_key
+        "watch" in key || "hourglass" in key -> R.drawable.ic_watch
+        "shield" in key -> R.drawable.ic_shield
+        "mic" in key || "guitar" in key || "piano" in key -> R.drawable.ic_mic
+        "lion" in key || "dragon" in key -> R.drawable.ic_sparkles
+        else -> R.drawable.ic_trophy
+    }
+}
 
 /**
  * Persistent trophy collection, stored in SharedPreferences so wins survive
@@ -332,10 +365,14 @@ fun TrophyRoomScreen(onBack: () -> Unit) {
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Text(
-                                text = trophy.emoji,
-                                fontSize = 34.sp,
-                                modifier = Modifier.alpha(if (isOwned) 1f else 0.35f)
+                            Icon(
+                                painter = painterResource(trophyIconRes(trophy)),
+                                contentDescription = trophy.title,
+                                tint = if (isOwned) trophy.rarity.color
+                                else Color.Gray.copy(alpha = 0.5f),
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .alpha(if (isOwned) 1f else 0.35f)
                             )
                             Text(
                                 text = trophy.title,

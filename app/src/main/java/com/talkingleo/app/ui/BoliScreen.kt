@@ -3,9 +3,11 @@ package com.talkingleo.app.ui
 import android.content.Context
 import android.content.Intent
 import android.content.res.AssetFileDescriptor
+import android.graphics.Bitmap
 import android.media.MediaPlayer
 import androidx.activity.compose.BackHandler
 import androidx.annotation.RawRes
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -61,13 +63,16 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.core.content.FileProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -83,7 +88,15 @@ import com.talkingleo.app.R
 import com.talkingleo.app.audio.SoundEffects
 import com.talkingleo.app.audio.TtsManager
 import com.talkingleo.app.lion.Sheru3DView
+import java.io.File
+import java.io.FileOutputStream
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.random.Random
 
 /** One bidding opponent. [assetFile] is the .glb in assets; until the real
@@ -169,6 +182,90 @@ private data class MysteryPrize(
     val emoji: String = "🎁",
     val accentColor: Color = Color(0xFFFFD54F),
 )
+
+/** One gold particle of the mystery-box explosion burst. */
+private data class ExplosionParticle(
+    val angleRad: Float,
+    val distance: Float,
+    val sizePx: Float,
+    val color: Color,
+)
+
+/**
+ * Builds a shareable victory card image (1080x1350): gold gradient, dark
+ * panel, "SHERU BHAI WINS!", the won item, the final bid and a trophy.
+ * Returns the PNG file in the app cache, or null when anything fails.
+ */
+private fun buildVictoryCardFile(context: Context, itemTitle: String, finalBid: String): File? {
+    return try {
+        val w = 1080
+        val h = 1350
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bitmap)
+        // Gold gradient background.
+        val bgPaint = android.graphics.Paint().apply {
+            shader = android.graphics.LinearGradient(
+                0f, 0f, 0f, h.toFloat(),
+                intArrayOf(0xFFFFF8E1.toInt(), 0xFFFFD54F.toInt(), 0xFFB8860B.toInt()),
+                floatArrayOf(0f, 0.55f, 1f),
+                android.graphics.Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), bgPaint)
+        // Dark rounded panel with a gold border.
+        val panelPaint = android.graphics.Paint().apply {
+            color = 0xFF1A1210.toInt()
+            isAntiAlias = true
+        }
+        val panelRect = android.graphics.RectF(70f, 90f, (w - 70).toFloat(), (h - 90).toFloat())
+        canvas.drawRoundRect(panelRect, 48f, 48f, panelPaint)
+        val borderPaint = android.graphics.Paint().apply {
+            color = 0xFFFFD54F.toInt()
+            style = android.graphics.Paint.Style.STROKE
+            strokeWidth = 6f
+            isAntiAlias = true
+        }
+        canvas.drawRoundRect(panelRect, 48f, 48f, borderPaint)
+
+        fun textPaint(size: Float, color: Int, bold: Boolean = true): android.graphics.Paint {
+            return android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                textSize = size
+                this.color = color
+                textAlign = android.graphics.Paint.Align.CENTER
+                typeface = if (bold) android.graphics.Typeface.DEFAULT_BOLD
+                else android.graphics.Typeface.DEFAULT
+            }
+        }
+        val cx = w / 2f
+        canvas.drawText("🏆", cx, 330f, textPaint(150f, 0xFFFFD54F.toInt()))
+        canvas.drawText("SHERU BHAI", cx, 470f, textPaint(92f, 0xFFFFD54F.toInt()))
+        canvas.drawText("WINS!", cx, 570f, textPaint(110f, 0xFFFFFFFF.toInt()))
+        // Item title (long titles split into two lines).
+        val titlePaint = textPaint(64f, 0xFFFFD54F.toInt())
+        val title = itemTitle
+        if (title.length > 18) {
+            val mid = title.indexOf(' ', title.length / 2).takeIf { it > 0 } ?: title.length / 2
+            canvas.drawText(title.substring(0, mid).trim(), cx, 700f, titlePaint)
+            canvas.drawText(title.substring(mid).trim(), cx, 780f, titlePaint)
+        } else {
+            canvas.drawText(title, cx, 730f, titlePaint)
+        }
+        canvas.drawText("for $finalBid dollars!", cx, 890f, textPaint(56f, 0xFFFFFFFF.toInt()))
+        canvas.drawText("BILLION TRILLION", cx, 1000f, textPaint(64f, 0xFFFFD54F.toInt()))
+        canvas.drawText("Can you beat him in Boli?", cx, 1120f, textPaint(44f, 0xFFFFFFFF.toInt(), bold = false))
+        canvas.drawText("Talking Sheru Bhai", cx, 1210f, textPaint(40f, 0xFFFFD54F.toInt(), bold = false))
+
+        val dir = File(context.cacheDir, "shared").apply { mkdirs() }
+        val out = File(dir, "sheru_victory.png")
+        FileOutputStream(out).use { stream ->
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
+        }
+        bitmap.recycle()
+        out
+    } catch (_: Exception) {
+        null
+    }
+}
 
 /** Returns the opponent's .glb when it is in assets, else sheru.glb as a stand-in. */
 private fun resolveOpponentAsset(context: Context, file: String): String {
@@ -1319,6 +1416,37 @@ fun BoliScreen(
                         label = "prize_alpha"
                     )
 
+                    // Explosion burst when the box opens: gold particles fly
+                    // outward with a bright flash, then the prize pops in.
+                    val explosionAnim = remember { Animatable(0f) }
+                    val explosionParticles = remember {
+                        val rnd = Random(20261205L)
+                        val golds = listOf(
+                            Color(0xFFFFD54F), Color(0xFFFFF8E1),
+                            Color(0xFFFFB300), Color(0xFFFFE082)
+                        )
+                        List(26) { i ->
+                            val angleDeg = (i * 360f / 26f) + rnd.nextFloat() * 12f
+                            ExplosionParticle(
+                                angleRad = angleDeg * PI.toFloat() / 180f,
+                                distance = 0.55f + rnd.nextFloat() * 0.45f,
+                                sizePx = 5f + rnd.nextFloat() * 9f,
+                                color = golds[i % golds.size]
+                            )
+                        }
+                    }
+                    LaunchedEffect(mysteryOpening) {
+                        if (mysteryOpening) {
+                            explosionAnim.snapTo(0f)
+                            explosionAnim.animateTo(
+                                1f,
+                                tween(850, easing = FastOutSlowInEasing)
+                            )
+                        } else {
+                            explosionAnim.snapTo(0f)
+                        }
+                    }
+
                     Column(
                         modifier = modifier,
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -1349,7 +1477,7 @@ fun BoliScreen(
 
                             Box(
                                 modifier = Modifier
-                                    .size(boxSize + 24.dp)
+                                    .size(boxSize + 150.dp)
                                     .clickable(enabled = !mysteryBoxTapped) { openMysteryBox() },
                                 contentAlignment = Alignment.Center
                             ) {
@@ -1392,9 +1520,13 @@ fun BoliScreen(
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = Arrangement.Center
                                     ) {
-                                        Text(
-                                            text = if (mysteryOpening) "💥" else "🎁",
-                                            fontSize = if (isLandscape) 52.sp else 64.sp
+                                        Icon(
+                                            painter = painterResource(R.drawable.ic_gift),
+                                            contentDescription = "Mystery box",
+                                            tint = Color(0xFF4E342E),
+                                            modifier = Modifier.size(
+                                                if (isLandscape) 52.dp else 64.dp
+                                            )
                                         )
                                         Spacer(modifier = Modifier.height(2.dp))
                                         Box(
@@ -1408,6 +1540,36 @@ fun BoliScreen(
                                                 fontSize = 10.sp,
                                                 fontWeight = FontWeight.ExtraBold,
                                                 maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
+
+                                // Explosion overlay: gold particles burst outward
+                                // from the box with a bright flash when it opens.
+                                if (explosionAnim.value > 0f) {
+                                    val burst = explosionAnim.value
+                                    val eased = 1f - (1f - burst) * (1f - burst)
+                                    Canvas(modifier = Modifier.fillMaxSize()) {
+                                        val cx = size.width / 2f
+                                        val cy = size.height / 2f
+                                        val maxDist = size.minDimension * 0.48f
+                                        drawCircle(
+                                            color = Color(0xFFFFF8E1).copy(
+                                                alpha = (1f - burst) * 0.9f
+                                            ),
+                                            radius = size.minDimension * 0.28f * (0.5f + burst),
+                                            center = Offset(cx, cy)
+                                        )
+                                        explosionParticles.forEach { pt ->
+                                            val d = pt.distance * maxDist * eased
+                                            drawCircle(
+                                                color = pt.color.copy(alpha = 1f - burst),
+                                                radius = pt.sizePx * (1f - burst * 0.5f),
+                                                center = Offset(
+                                                    cx + cos(pt.angleRad) * d,
+                                                    cy + sin(pt.angleRad) * d
+                                                )
                                             )
                                         }
                                     }
@@ -1489,20 +1651,51 @@ fun BoliScreen(
 
                 @Composable
                 fun ShareVictoryButton(modifier: Modifier = Modifier) {
+                    val shareScope = rememberCoroutineScope()
                     Button(
                         onClick = {
                             val text =
                                 "Sheru Bhai just won the ${selectedAuctionItem.title} " +
                                         "for $finalBid dollars! 🦁👑 Can you beat him in Boli?"
-                            val intent = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_TEXT, text)
-                            }
-                            try {
-                                context.startActivity(
-                                    Intent.createChooser(intent, "Share Sheru's victory")
+                            shareScope.launch(Dispatchers.IO) {
+                                val cardFile = buildVictoryCardFile(
+                                    context,
+                                    selectedAuctionItem.title,
+                                    finalBid
                                 )
-                            } catch (_: Exception) {
+                                withContext(Dispatchers.Main) {
+                                    val intent = if (cardFile != null) {
+                                        try {
+                                            val uri = FileProvider.getUriForFile(
+                                                context,
+                                                "${context.packageName}.fileprovider",
+                                                cardFile
+                                            )
+                                            Intent(Intent.ACTION_SEND).apply {
+                                                type = "image/png"
+                                                putExtra(Intent.EXTRA_STREAM, uri)
+                                                putExtra(Intent.EXTRA_TEXT, text)
+                                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                            }
+                                        } catch (_: Exception) {
+                                            Intent(Intent.ACTION_SEND).apply {
+                                                type = "text/plain"
+                                                putExtra(Intent.EXTRA_TEXT, text)
+                                            }
+                                        }
+                                    } else {
+                                        Intent(Intent.ACTION_SEND).apply {
+                                            type = "text/plain"
+                                            putExtra(Intent.EXTRA_TEXT, text)
+                                        }
+                                    }
+                                    try {
+                                        context.startActivity(
+                                            Intent.createChooser(intent, "Share Sheru's victory")
+                                        )
+                                    } catch (_: Exception) {
+                                    }
+                                }
                             }
                         },
                         modifier = modifier,
@@ -1512,11 +1705,22 @@ fun BoliScreen(
                             contentColor = Color.White
                         )
                     ) {
-                        Text(
-                            text = "📣 Share victory",
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_share),
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = "Share victory",
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                        }
                     }
                 }
 

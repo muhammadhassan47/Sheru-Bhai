@@ -377,6 +377,9 @@ fun DailySpinnerDialog(
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp
+    // Big wheel: up to 340dp in portrait (but never wider than the screen).
+    val portraitWheelSize = minOf(336.dp, (configuration.screenWidthDp - 76).dp)
+    val landscapeWheelSize = 280.dp
     val scope = rememberCoroutineScope()
 
     val slices = remember { DailySpinnerRepository.generateWheelSlices(context) }
@@ -478,7 +481,7 @@ fun DailySpinnerDialog(
                         Text(
                             text = "🎡 Daily Lucky Spinner",
                             color = Color(0xFFFFD54F),
-                            fontSize = 19.sp,
+                            fontSize = 21.sp,
                             fontWeight = FontWeight.ExtraBold,
                             maxLines = 1
                         )
@@ -560,7 +563,7 @@ fun DailySpinnerDialog(
                                                 painter = painterResource(currentOutcome.imageRes),
                                                 contentDescription = currentOutcome.title,
                                                 modifier = Modifier
-                                                    .size(56.dp)
+                                                    .size(64.dp)
                                                     .clip(RoundedCornerShape(12.dp)),
                                                 contentScale = ContentScale.Crop
                                             )
@@ -685,7 +688,7 @@ fun DailySpinnerDialog(
                         SpinnerWheelCanvas(
                             slices = slices,
                             rotationDeg = wheelRotation.value,
-                            wheelSize = 230.dp
+                            wheelSize = landscapeWheelSize
                         )
                         ResultAndButtons(modifier = Modifier.weight(1f))
                     }
@@ -693,7 +696,7 @@ fun DailySpinnerDialog(
                     SpinnerWheelCanvas(
                         slices = slices,
                         rotationDeg = wheelRotation.value,
-                        wheelSize = 268.dp
+                        wheelSize = portraitWheelSize
                     )
                     Spacer(modifier = Modifier.height(14.dp))
                     ResultAndButtons(modifier = Modifier.fillMaxWidth())
@@ -785,14 +788,14 @@ private fun SpinnerWheelCanvas(
                     val midAngle = startAngle + sweep / 2f
                     rotate(degrees = midAngle, pivot = Offset(cx, cy)) {
                         val nc = drawContext.canvas.nativeCanvas
-                        emojiPaint.textSize = wheelRadius * 0.16f
+                        emojiPaint.textSize = wheelRadius * 0.21f
                         nc.drawText(
                             slice.emoji,
                             cx + wheelRadius * 0.80f,
                             cy + emojiPaint.textSize * 0.35f,
                             emojiPaint
                         )
-                        labelPaint.textSize = wheelRadius * 0.105f
+                        labelPaint.textSize = wheelRadius * 0.13f
                         nc.drawText(
                             slice.shortLabel,
                             cx + wheelRadius * 0.66f,
@@ -813,13 +816,13 @@ private fun SpinnerWheelCanvas(
                 val isLit = if (b % 2 == 0) bulbPhase > 0.5f else bulbPhase <= 0.5f
                 drawCircle(
                     color = if (isLit) Color(0xFFFFFDE7) else Color(0xFFFFB300),
-                    radius = radius * 0.025f,
+                    radius = radius * 0.03f,
                     center = Offset(bx, by)
                 )
             }
 
-            // Center gold medallion
-            val hubRadius = wheelRadius * 0.21f
+            // Center gold medallion (bigger, so SHERU reads clearly)
+            val hubRadius = wheelRadius * 0.26f
             drawCircle(
                 brush = Brush.radialGradient(
                     listOf(Color(0xFFFFF8E1), Color(0xFFFFD54F), Color(0xFFB8860B)),
@@ -833,9 +836,9 @@ private fun SpinnerWheelCanvas(
                 color = Color(0xFF4E342E),
                 radius = hubRadius,
                 center = Offset(cx, cy),
-                style = Stroke(width = 4f)
+                style = Stroke(width = 5f)
             )
-            centerPaint.textSize = hubRadius * 0.50f
+            centerPaint.textSize = hubRadius * 0.55f
             drawContext.canvas.nativeCanvas.drawText(
                 "SHERU",
                 cx,
@@ -845,8 +848,8 @@ private fun SpinnerWheelCanvas(
 
             // Top pointer arrow at 12 o'clock pointing down into the wheel
             val pointerTopY = cy - radius - 4f
-            val pointerTipY = cy - wheelRadius + 14f
-            val pointerHalfW = radius * 0.085f
+            val pointerTipY = cy - wheelRadius + 10f
+            val pointerHalfW = radius * 0.11f
             val pointerPath = Path().apply {
                 moveTo(cx - pointerHalfW, pointerTopY)
                 lineTo(cx + pointerHalfW, pointerTopY)

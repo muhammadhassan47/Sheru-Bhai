@@ -57,6 +57,7 @@ class SoundEffects {
     fun playGiggle() = play(buildGiggle())
     fun playMunch() = play(buildMunch())
     fun playPop() = play(buildPop())
+    fun playSpinnerTick() = play(buildSpinnerTick())
     fun playSuccess() = play(buildSuccess())
     fun playSnore() = play(buildSnore())
     fun playTaDa() = play(buildTaDa())
@@ -345,6 +346,15 @@ class SoundEffects {
     private fun buildPop(): ShortArray = render(0.10f) { t ->
         val freq = 300f + 7000f * t
         sine(freq, t) * decay(t, 0.03f) * 0.6f
+    }
+
+    /** A short bright plastic "tick" for the prize-wheel pegs, like a real
+     *  spinning wheel flapper. (Tried to download a free CC0 tick MP3 from
+     *  SFXMint first, but their API download needs a free API key, so the
+     *  tick is synthesized here like every other sound in this file.) */
+    private fun buildSpinnerTick(): ShortArray = render(0.06f) { t ->
+        sine(2800f, t) * decay(t, 0.012f) * 0.7f +
+                sine(5200f, t) * decay(t, 0.008f) * 0.35f
     }
 
     /** Happy little arpeggio for buying something. */

@@ -49,6 +49,7 @@ import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Stop
@@ -126,12 +127,14 @@ private data class Bill(val x: Float, val phase: Float, val rot: Float, val spee
 private data class HomeAction(val label: String, val icon: ImageVector, val onClick: () -> Unit)
 
 /** Bottom navigation tabs: Home is the lion, Cars and Houses are the
- * galleries, Dances is the emote page where Sheru performs dances. */
+ * galleries, Dances is the emote page where Sheru performs dances,
+ * Videos is Sheru's video hub (streaming comes later via Firebase). */
 private val NavItems = listOf(
     HomeAction("Home", Icons.Filled.Home) {},
     HomeAction("Cars", Icons.Filled.DirectionsCar) {},
     HomeAction("Houses", Icons.Filled.Villa) {},
-    HomeAction("Dances", Icons.Filled.MusicNote) {}
+    HomeAction("Dances", Icons.Filled.MusicNote) {},
+    HomeAction("Videos", Icons.Filled.PlayArrow) {}
 )
 
 /** Top-right billionaire fortune pill: shows Sheru's huge dollar text and
@@ -1059,6 +1062,28 @@ fun TalkingScreen() {
             }
         }
 
+        // Videos tab: Sheru's video hub (streaming via Firebase comes later).
+        if (currentTab == "Videos") {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0xFF121212))
+                    .pointerInput(Unit) { detectTapGestures { } }
+                    .pointerInput(Unit) { detectHorizontalDragGestures { _, _ -> } }
+            ) {
+                VideosScreen()
+                SheruBottomNav(
+                    currentTab = currentTab,
+                    onNavClick = ::onNavClick,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .displayCutoutPadding()
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                )
+            }
+        }
+
         // Cars, Houses, and Settings pages.
         if (currentTab == "Cars" || currentTab == "Houses" || currentTab == "Settings") {
             Box(
@@ -1377,7 +1402,7 @@ fun TalkingScreen() {
                 spinnerAvailableToday = DailySpinnerRepository.canSpinToday(context)
                 unlockRefreshKey++
             },
-            onTickSound = { soundEffects.playPop() },
+            onTickSound = { soundEffects.playSpinnerTick() },
             onWinSound = { isTryAgain ->
                 if (isTryAgain) {
                     soundEffects.playPop()
