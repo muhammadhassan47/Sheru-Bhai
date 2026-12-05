@@ -76,6 +76,12 @@ dependencies {
     // Streams Sheru's videos from Cloudinary (see CloudinaryConfig.kt).
     implementation("androidx.media3:media3-exoplayer:1.4.1")
     implementation("androidx.media3:media3-ui:1.4.1")
+    // YouTube fallback (Videos tab): IFrame Player API via the
+    // android-youtube-player library. Google's official YouTube Android
+    // Player API is discontinued — this wrapper plays through YouTube's
+    // own web player, so it is ToS-compliant. Only used when Cloudinary
+    // fails AND the video has a youtubeId (see CloudinaryConfig.kt).
+    implementation("com.pierfrancescosoffritti.androidyoutubeplayer:core:12.1.1")
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

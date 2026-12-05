@@ -26,13 +26,19 @@ object CloudinaryConfig {
 }
 
 /** One video in Sheru's feed. Upload the matching video in the Cloudinary
- *  Media Library with the given public ID (no file extension in the ID). */
+ *  Media Library with the given public ID (no file extension in the ID).
+ *  [youtubeId] is the fallback: the YouTube video ID (the part after
+ *  "v=" in the watch URL) of the same video on the user's own channel.
+ *  It is null until he sends the YouTube links — only then, if Cloudinary
+ *  HLS *and* MP4 both fail, the app plays the YouTube version through
+ *  YouTube's own IFrame player instead of showing the thumbnail. */
 data class VideoItem(
     val publicId: String,
     val title: String,
     val caption: String,
     val music: String,
     val thumbnailRes: Int,
+    val youtubeId: String? = null,
 )
 
 /** Sheru's videos — only the 2 real uploaded ones. The thumbnail is only

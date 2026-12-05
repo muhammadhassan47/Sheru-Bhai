@@ -94,10 +94,18 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+// YouTube fallback (IFrame Player API via the android-youtube-player
+// library): Google's official YouTube Android Player API is discontinued,
+// so this is the policy-compliant way to play YouTube in an app — it
+// plays through YouTube's own web player. Only used when Cloudinary
+// fails AND the video has a youtubeId (see CloudinaryConfig.kt).
+import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants
+import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer
+import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.listeners.AbstractYouTubePlayerListener
+import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.views.YouTubePlayerView
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
-import kotlin.random.Random
 import org.json.JSONArray
 
 /** One video in Sheru's feed. The thumbnail is the poster/fallback —
@@ -109,85 +117,16 @@ private data class SheruVideo(
     val caption: String,
     val music: String,
     val imageRes: Int,
-    val baseLikes: Long,
-    val commentCount: Long,
-)
-
-private data class FakeComment(
-    val username: String,
-    val text: String,
-    val likes: Long,
-    val replies: List<FakeComment> = emptyList(),
-)
-
-/** Pool of believable Sheru comments — each video gets a seeded pick of 5. */
-private val FakeCommentsPool = listOf(
-    FakeComment(
-        "@lionking_fan", "Sheru is the real billionaire 😂", 128400,
-        replies = listOf(
-            FakeComment("@sheru_army", "Fr, Tiger could never 😂", 54200),
-            FakeComment("@dancequeen99", "The golden card scene killed me 💀", 31100),
-        )
-    ),
-    FakeComment("@sheru_army", "Billion trillion dollars and still humble 👑", 96400),
-    FakeComment("@boli_king", "Tiger never stood a chance 🐅", 87200),
-    FakeComment("@dancequeen99", "This lion dances better than me 💃", 45100),
-    FakeComment(
-        "@mom_of_three", "My kids watch this 10 times a day 🦁", 38900,
-        replies = listOf(
-            FakeComment("@sheru_squad", "Same 😂 my nephew knows all the dialogues now", 18900),
-        )
-    ),
-    FakeComment("@roarfan", "The roar at the end 😭😭", 31200),
-    FakeComment("@gamer_ali", "Sheru bhai OP 🔥🔥🔥", 28700),
-    FakeComment("@waiting4sheru", "When is the next Boli battle??", 24100),
-    FakeComment("@luxury_life", "That mansion though 😍", 19800),
-    FakeComment("@hassan_47", "I showed this to my dadi and she laughed 😂", 17400),
-    FakeComment("@sheru_squad", "Best lion on the internet, no debate", 15200),
-    FakeComment("@carlover_pk", "The car collection is insane 🏎️", 12900),
-    FakeComment("@ahmed_raza_786", "Bhai ne poora America khareed liya 😭😂", 187500),
-    FakeComment("@sara_khan22", "The way Sheru walks in with that golden card 👑🔥", 156200),
-    FakeComment(
-        "@bilal_malik", "Ambani bhai bhi shocked 😂😂", 142800,
-        replies = listOf(
-            FakeComment("@ahmed_raza_786", "Ambani watching Sheru buy America like 👀", 96400),
-        )
-    ),
-    FakeComment("@tooba.fatima", "My little brother thinks Sheru is real 🦁❤️", 98300),
-    FakeComment("@usman_gaming", "Tiger vs Sheru part 2 kab aayega??", 76400),
-    FakeComment(
-        "@ayesha_m", "@zara_look at this 😂😂 Sheru is unreal", 68900,
-        replies = listOf(
-            FakeComment("@zara_look", "I'M CRYING 😭😭 the lion is richer than us", 42100),
-            FakeComment("@king_ali786", "@ayesha_m @zara_look wait till you see the Boli battle 😂", 19800),
-        )
-    ),
-    FakeComment("@king_ali786", "Billion trillion and still no wifi in the mansion 😭", 54300),
-    FakeComment("@danish_07", "That black panther shopping scene had me dead 💀", 47800),
-    FakeComment("@noor_ul_ain", "Sheru's suit is cleaner than my whole wardrobe 😂", 41200),
-    FakeComment("@imran_khan_fan", "Sheru for PM 😂👑", 35600),
-    FakeComment("@fatima_zahra", "The golden card scene!! I watched it 5 times", 32100),
-    FakeComment("@arslan_chaudhry", "@hamza_bhai bro check this lion 😂", 28900),
-    FakeComment("@maryam_786", "Why is a lion richer than me 😭😭", 25400),
-    FakeComment("@zohaib_ali", "Sheru's dance moves > my whole life 💃🔥", 21800),
-    FakeComment("@hina_khan_01", "The businessmen's faces 😂😂 priceless", 19600),
-    FakeComment("@talha_ahmed", "Bhai this is better than half of YouTube 😂", 17300),
-    FakeComment("@rabia_nawaz", "My kids are now calling our cat Sheru 😂🦁", 14900),
-    FakeComment("@osama_bin_ali", "Sheru bought America but can't buy a haircut 😭", 12600),
-    FakeComment("@sana_javed", "That mansion tour video when?? 😍", 10800),
-    FakeComment("@fahad_ali_99", "Sheru bhai next video mein mujhe bhi le lo 😂", 9400),
-    FakeComment("@mahnoor_k", "The roar gave me goosebumps 🦁🔥", 8200),
-    FakeComment("@abdullah_786", "@bilal_malik bro this is the video I was telling you about", 7100),
-    FakeComment("@iqra_ali", "Sheru's confidence is on another level 👑", 5900),
-    FakeComment("@waleed_khan", "Watching this for the 10th time, still funny 😂", 4800),
+    val youtubeId: String?,
 )
 
 /** Videos come from CloudinaryConfig (public IDs, titles, captions,
- *  music, thumbnails). Likes are seeded per video (stable across
- *  scrolls), random from a few thousand up to 3.6 million. */
+ *  music, thumbnails, optional YouTube fallback IDs). Likes and comments
+ *  start at 0 — only real likes and real comments from users are shown,
+ *  never seeded or fake ones (Google Play's Deceptive Behavior policy
+ *  bans fake engagement presented as real). */
 private fun buildVideoList(): List<SheruVideo> {
     return VIDEOS.mapIndexed { idx, item ->
-        val rnd = Random(20261205L + idx * 7919L)
         SheruVideo(
             id = idx,
             publicId = item.publicId,
@@ -195,21 +134,9 @@ private fun buildVideoList(): List<SheruVideo> {
             caption = item.caption,
             music = item.music,
             imageRes = item.thumbnailRes,
-            baseLikes = 5_000L + rnd.nextInt(3_595_001),
-            commentCount = 1_200L + rnd.nextInt(118_000),
+            youtubeId = item.youtubeId,
         )
     }
-}
-
-/** Seeded pick of 8 comments for a video, so the same video always shows
- *  the same comments. Two comments that have replies are always included,
- *  so the reply threads are visible on every video. */
-private fun commentsFor(videoId: Int): List<FakeComment> {
-    val withReplies = FakeCommentsPool.filter { it.replies.isNotEmpty() }
-    val guaranteed = withReplies.shuffled(Random(999L + videoId)).take(2)
-    val rest = (FakeCommentsPool - guaranteed.toSet())
-        .shuffled(Random(777L + videoId * 131L)).take(6)
-    return (guaranteed + rest).shuffled(Random(555L + videoId))
 }
 
 /** The user's own comments on a video, stored in SharedPreferences so they
@@ -314,9 +241,8 @@ fun VideosScreen() {
                 video = video,
                 isCurrent = page == pagerState.currentPage,
                 isLiked = isLiked,
-                likeCount = video.baseLikes + if (isLiked) 1 else 0,
-                commentCount = video.commentCount +
-                        (userCommentCounts[video.publicId] ?: 0),
+                likeCount = if (isLiked) 1L else 0L,
+                commentCount = (userCommentCounts[video.publicId] ?: 0).toLong(),
                 muted = muted,
                 onMuteToggle = { muted = !muted },
                 onUnmute = { muted = false },
@@ -356,9 +282,10 @@ fun VideosScreen() {
 /** One full-screen video page in the feed.
  *  Only the current page plays its Cloudinary video (ExoPlayer, adaptive
  *  HLS, looped). Mute is feed-wide: the [muted] state lives in
- *  VideosScreen, so unmuting one video unmutes them all. Every other
- *  page — and any page whose video is missing or fails to load — shows
- *  the thumbnail image instead, so the feed never shows a black screen. */
+ *  VideosScreen, so unmuting one video unmutes them all. If Cloudinary
+ *  HLS and MP4 both fail and the video has a youtubeId, the YouTube
+ *  IFrame player takes over (with all overlays hidden); otherwise the
+ *  thumbnail shows instead, so the feed never shows a black screen. */
 @Composable
 private fun VideoPage(
     video: SheruVideo,
@@ -402,6 +329,13 @@ private fun VideoPage(
     // video that failed once is retried from HLS on the next visit.
     var hasError by remember(video.publicId) { mutableStateOf(false) }
     var triedMp4Fallback by remember(video.publicId) { mutableStateOf(false) }
+    // True once Cloudinary HLS *and* MP4 both failed for this video and
+    // it has a youtubeId: the YouTube IFrame player takes over instead of
+    // the thumbnail. Keyed on publicId only, like the states above — the
+    // player's error listener is created once and must keep writing to
+    // the SAME state objects for the whole life of the page. Once set it
+    // stays for the session; returning to the page shows YouTube again.
+    var showYouTube by remember(video.publicId) { mutableStateOf(false) }
     var isPlaying by remember(video.publicId) { mutableStateOf(true) }
     // True while the player is buffering (e.g. slow internet) — shows the
     // loading spinner in the centre until the video actually plays.
@@ -439,8 +373,10 @@ private fun VideoPage(
                     addListener(object : Player.Listener {
                         override fun onPlayerError(error: PlaybackException) {
                             // HLS failed: fall back to the plain MP4 once
-                            // for this visit. Only if that fails too do we
-                            // show the thumbnail fallback.
+                            // for this visit. If that fails too, fall back
+                            // to YouTube when this video has a youtubeId;
+                            // only with no youtubeId do we show the
+                            // thumbnail fallback (hasError).
                             if (!triedMp4Fallback) {
                                 triedMp4Fallback = true
                                 setMediaItem(
@@ -449,6 +385,8 @@ private fun VideoPage(
                                     )
                                 )
                                 prepare()
+                            } else if (video.youtubeId != null) {
+                                showYouTube = true
                             } else {
                                 hasError = true
                             }
@@ -478,14 +416,19 @@ private fun VideoPage(
     LaunchedEffect(isCurrent) {
         val p = player ?: return@LaunchedEffect
         if (isCurrent) {
-            if (p.playbackState == Player.STATE_IDLE) {
-                triedMp4Fallback = false
-                hasError = false
-                p.setMediaItem(MediaItem.fromUri(CloudinaryConfig.videoUrl(video.publicId)))
-                p.prepare()
+            // A page that fell back to YouTube stays on YouTube for this
+            // session — do NOT retry Cloudinary behind its back, or the
+            // ExoPlayer could start playing audio under the YouTube video.
+            if (!showYouTube) {
+                if (p.playbackState == Player.STATE_IDLE) {
+                    triedMp4Fallback = false
+                    hasError = false
+                    p.setMediaItem(MediaItem.fromUri(CloudinaryConfig.videoUrl(video.publicId)))
+                    p.prepare()
+                }
+                isPlaying = true
+                p.playWhenReady = true
             }
-            isPlaying = true
-            p.playWhenReady = true
         } else {
             p.playWhenReady = false
         }
@@ -531,8 +474,52 @@ private fun VideoPage(
         playFlashIcon(if (nowPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow)
     }
 
+    // YouTube fallback: only when Cloudinary HLS *and* MP4 both failed
+    // for this video AND it has a youtubeId (null until the user sends
+    // the YouTube links). While the YouTube player shows, showOverlays is
+    // false — EVERY overlay on the page (gradients, tap gestures, sound
+    // button, title/caption, like/comment/share rail, seek bar) is hidden
+    // so nothing sits on top of the YouTube player, per the IFrame terms.
+    // The YouTube player has its own controls and volume; the feed-wide
+    // shared mute state applies to Cloudinary pages only. The YouTube
+    // view only exists while this page is current, so it is created fresh
+    // (and released) on every visit.
+    val youtubeId = video.youtubeId
+    val showYouTubePlayer = isCurrent && showYouTube && youtubeId != null
+    val showOverlays = !showYouTubePlayer
+
     Box(modifier = Modifier.fillMaxSize()) {
-        if (showPlayer) {
+        if (showYouTubePlayer && youtubeId != null) {
+            AndroidView(
+                factory = { ctx ->
+                    YouTubePlayerView(ctx).apply {
+                        addYouTubePlayerListener(object : AbstractYouTubePlayerListener() {
+                            override fun onReady(youTubePlayer: YouTubePlayer) {
+                                // Muted autoplay: WebView blocks autoplay
+                                // with sound, so start muted — the user
+                                // unmutes with YouTube's own volume
+                                // control. Loops on end, like the
+                                // Cloudinary player.
+                                youTubePlayer.mute()
+                                youTubePlayer.loadVideo(youtubeId, 0f)
+                            }
+
+                            override fun onStateChange(
+                                youTubePlayer: YouTubePlayer,
+                                state: PlayerConstants.PlayerState
+                            ) {
+                                if (state == PlayerConstants.PlayerState.ENDED) {
+                                    youTubePlayer.seekTo(0f)
+                                    youTubePlayer.play()
+                                }
+                            }
+                        })
+                    }
+                },
+                onRelease = { it.release() },
+                modifier = Modifier.fillMaxSize()
+            )
+        } else if (showPlayer) {
             AndroidView(
                 factory = { ctx ->
                     PlayerView(ctx).apply {
@@ -554,6 +541,8 @@ private fun VideoPage(
             )
         }
         // Dark gradients top + bottom so text and buttons stay readable.
+        // Hidden while the YouTube player shows (nothing may cover it).
+        if (showOverlays) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -568,10 +557,14 @@ private fun VideoPage(
                     )
                 )
         )
+        }
 
         // Single tap toggles play/pause; double-tap likes. detectTapGestures
         // waits out the double-tap timeout, so a double-tap never also fires
         // onTap, and swipes still scroll the pager.
+        // Hidden while the YouTube player shows, so taps reach the
+        // YouTube player's own controls instead of ours.
+        if (showOverlays) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -585,9 +578,10 @@ private fun VideoPage(
                     )
                 }
         )
+        }
 
         // Play/pause flash icon in the centre on single tap (TikTok style).
-        if (flashTick > 0) {
+        if (flashTick > 0 && showOverlays) {
             Icon(
                 imageVector = flashIcon,
                 contentDescription = null,
@@ -604,7 +598,7 @@ private fun VideoPage(
         }
 
         // Big heart that pops in the centre on double-tap.
-        if (heartTick > 0) {
+        if (heartTick > 0 && showOverlays) {
             Icon(
                 imageVector = Icons.Filled.Favorite,
                 contentDescription = null,
@@ -621,8 +615,9 @@ private fun VideoPage(
         }
 
         // Loading spinner while the video buffers (slow internet) — only
-        // while a real video is playing, never on the thumbnail fallback.
-        if (showPlayer && isBuffering) {
+        // while a real video is playing, never on the thumbnail fallback
+        // or the YouTube player.
+        if (showPlayer && isBuffering && showOverlays) {
             CircularProgressIndicator(
                 color = Color(0xFFFFD54F),
                 strokeWidth = 4.dp,
@@ -637,7 +632,7 @@ private fun VideoPage(
         // the click — never via a LaunchedEffect alone — so every tap flips
         // both the feed-wide state and the player's volume together, and
         // the icon always matches the actual volume.
-        if (showPlayer) {
+        if (showPlayer && showOverlays) {
             IconButton(
                 onClick = {
                     val p = player ?: return@IconButton
@@ -662,6 +657,8 @@ private fun VideoPage(
         }
 
         // Bottom-left: who posted it, title, caption, music line.
+        // Hidden while the YouTube player shows.
+        if (showOverlays) {
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
@@ -718,8 +715,11 @@ private fun VideoPage(
                 )
             }
         }
+        }
 
         // Right action rail: like / comment / share, like the real apps.
+        // Hidden while the YouTube player shows.
+        if (showOverlays) {
         Column(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
@@ -740,13 +740,15 @@ private fun VideoPage(
                         modifier = Modifier.size(34.dp)
                     )
                 }
-                Text(
-                    text = formatCount(likeCount),
-                    color = Color.White,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1
-                )
+                if (likeCount > 0) {
+                    Text(
+                        text = formatCount(likeCount),
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                }
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 IconButton(
@@ -760,13 +762,15 @@ private fun VideoPage(
                         modifier = Modifier.size(32.dp)
                     )
                 }
-                Text(
-                    text = formatCount(commentCount),
-                    color = Color.White,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1
-                )
+                if (commentCount > 0) {
+                    Text(
+                        text = formatCount(commentCount),
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                }
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 IconButton(
@@ -789,10 +793,11 @@ private fun VideoPage(
                 )
             }
         }
+        }
 
         // Red seek bar: thin progress line just above the bottom nav.
         // Drag it to seek forward/backward in the video.
-        if (showPlayer) {
+        if (showPlayer && showOverlays) {
             VideoSeekBar(
                 player = player,
                 modifier = Modifier
@@ -903,12 +908,12 @@ private fun VideoSeekBar(
     }
 }
 
-/** Comments bottom sheet for a video: the user's own comments on top
- *  (stored in SharedPreferences, newest first, author "@you"), then 8
- *  seeded fake ones below. Every comment can be liked and replied to;
- *  some fake comments already carry seeded reply threads. The user can
- *  add their own comment from the input row pinned at the bottom; the
- *  count in the title includes their added comments. */
+/** Comments bottom sheet for a video: ONLY the user's own real comments
+ *  (stored in SharedPreferences, newest first, author "@you"). No fake
+ *  or seeded comments — Google Play's Deceptive Behavior policy bans
+ *  fake engagement presented as real. Every comment can be liked and
+ *  replied to. The user can add their own comment from the input row
+ *  pinned at the bottom; the count in the title is their real comments. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CommentsSheet(
@@ -921,7 +926,6 @@ private fun CommentsSheet(
     // The sheet opens fully expanded so the input row is never below the
     // fold (see the keyboard note on the Column below).
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val fakeComments = remember(video.id) { commentsFor(video.id) }
 
     // The user's own comments, each with a stable id — a new comment goes
     // on top, so plain list indices would shift and steal like state.
@@ -942,18 +946,14 @@ private fun CommentsSheet(
     var replyDraft by remember { mutableStateOf("") }
     var draft by remember(video.publicId) { mutableStateOf("") }
 
-    // Display list: the user's comments first (newest on top), then the
-    // fake ones (two of which carry seeded reply threads).
-    val displayComments = remember(userCommentItems, fakeComments) {
-        val mine = userCommentItems.map { (id, text) ->
-            DisplayComment(id, "@you", text, 0L)
+    // Display list: only the user's real comments (newest on top).
+    // Likes on a comment start at 0 and count up only when tapped.
+    val displayComments = remember(userCommentItems) {
+        userCommentItems.map { (id, text) ->
+            DisplayComment(id, "@you", text)
         }
-        val fakes = fakeComments.mapIndexed { i, c ->
-            DisplayComment("fake_${c.username}_$i", c.username, c.text, c.likes, c.replies)
-        }
-        mine + fakes
     }
-    val totalCommentCount = video.commentCount + userCommentItems.size
+    val totalCommentCount = userCommentItems.size
 
     fun sendComment() {
         val text = draft.trim()
@@ -969,7 +969,7 @@ private fun CommentsSheet(
     fun sendReply(parentId: String) {
         val text = replyDraft.trim()
         if (text.isBlank()) return
-        val reply = DisplayComment("reply_${replyIdCounter++}", "@you", text, 0L)
+        val reply = DisplayComment("reply_${replyIdCounter++}", "@you", text)
         userReplies[parentId] = (userReplies[parentId] ?: emptyList()) + reply
         replyDraft = ""
         replyingTo = null
@@ -999,7 +999,9 @@ private fun CommentsSheet(
                 .padding(bottom = 28.dp)
         ) {
             Text(
-                text = "Comments • ${formatCount(totalCommentCount)}",
+                text = if (totalCommentCount > 0)
+                    "Comments • ${formatCount(totalCommentCount.toLong())}"
+                else "Comments",
                 color = Color(0xFFFFD54F),
                 fontSize = 16.sp,
                 fontWeight = FontWeight.ExtraBold,
@@ -1018,6 +1020,16 @@ private fun CommentsSheet(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
+                if (displayComments.isEmpty()) {
+                    item {
+                        Text(
+                            text = "Be the first to comment! 🦁",
+                            color = Color.White.copy(alpha = 0.7f),
+                            fontSize = 14.sp,
+                            modifier = Modifier.padding(vertical = 24.dp)
+                        )
+                    }
+                }
                 items(displayComments, key = { it.id }) { comment ->
                     CommentThread(
                         comment = comment,
@@ -1044,12 +1056,6 @@ private fun CommentsSheet(
                 }
             }
             Spacer(modifier = Modifier.height(10.dp))
-            Text(
-                text = "Showing top comments",
-                color = Color.White.copy(alpha = 0.45f),
-                fontSize = 11.sp,
-                maxLines = 1
-            )
             // Input row pinned at the bottom of the sheet: type a comment
             // and send it — it appears at the top of the list and is saved
             // on the device, so it is still there after a restart.
@@ -1110,13 +1116,11 @@ private fun CommentsSheet(
 
 /** One comment as shown in the sheet — a stable id so likes and replies
  *  stay attached to the right comment even when a new comment is added
- *  on top and the list shifts. */
+ *  on top and the list shifts. Likes start at 0 (real taps only). */
 private data class DisplayComment(
     val id: String,
     val username: String,
     val text: String,
-    val baseLikes: Long,
-    val replies: List<FakeComment> = emptyList(),
 )
 
 /** One comment row: avatar, name, text, a like button (heart + count)
@@ -1174,12 +1178,16 @@ private fun CommentRow(
                         modifier = Modifier.size(15.dp)
                     )
                 }
-                Text(
-                    text = formatCount(comment.baseLikes + if (isLiked) 1 else 0),
-                    color = Color.White.copy(alpha = 0.55f),
-                    fontSize = 11.sp,
-                    maxLines = 1
-                )
+                // Like count: only shown once someone actually liked it
+                // (starts at 0 — no number beside the heart until then).
+                if (isLiked) {
+                    Text(
+                        text = "1",
+                        color = Color.White.copy(alpha = 0.55f),
+                        fontSize = 11.sp,
+                        maxLines = 1
+                    )
+                }
                 if (onReplyClick != null) {
                     Spacer(modifier = Modifier.width(14.dp))
                     Text(
@@ -1196,9 +1204,9 @@ private fun CommentRow(
     }
 }
 
-/** A top-level comment with its reply thread underneath: the seeded fake
- *  replies first, then the user's own replies, all indented, plus the
- *  reply input box when Reply was tapped on this comment. */
+/** A top-level comment with its reply thread underneath: the user's own
+ *  replies, all indented, plus the reply input box when Reply was tapped
+ *  on this comment. */
 @Composable
 private fun CommentThread(
     comment: DisplayComment,
@@ -1220,9 +1228,7 @@ private fun CommentThread(
             onLikeToggle = onLikeToggle,
             onReplyClick = onReplyClick,
         )
-        val allReplies = comment.replies.mapIndexed { i, r ->
-            DisplayComment("seed_${comment.id}_$i", r.username, r.text, r.likes)
-        } + userReplies
+        val allReplies = userReplies
         allReplies.forEach { reply ->
             Box(
                 modifier = Modifier.padding(start = 48.dp, top = 10.dp)
