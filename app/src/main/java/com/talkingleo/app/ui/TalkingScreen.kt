@@ -305,6 +305,12 @@ fun TalkingScreen() {
     var showBoli by remember { mutableStateOf(false) }
     // Trophy Room overlay, opened from the Home screen.
     var showTrophyRoom by remember { mutableStateOf(false) }
+    // Shop overlay, opened from the Home screen.
+    var showShop by remember { mutableStateOf(false) }
+    // Boli Voices list overlay, opened from the Home screen.
+    var showBoliVoices by remember { mutableStateOf(false) }
+    // Daily Mystery Box popup (once a day).
+    var showDailyMysteryBox by remember { mutableStateOf(false) }
     // Daily Lucky Spinner popup + Home button state.
     var showDailySpinner by remember { mutableStateOf(false) }
     var autoSpinnerPrompted by remember { mutableStateOf(false) }
@@ -351,12 +357,14 @@ fun TalkingScreen() {
         }
     }
     LaunchedEffect(currentTab, showBoli, showTrophyRoom) {
-        if (currentTab == "Home" && !showBoli && !showTrophyRoom && !autoSpinnerPrompted) {
+        if (currentTab == "Home" && !showBoli && !showTrophyRoom && !showShop && !showBoliVoices && !autoSpinnerPrompted) {
             delay(650L)
             autoSpinnerPrompted = true
             if (DailySpinnerRepository.canSpinToday(context)) {
                 spinnerAvailableToday = true
                 showDailySpinner = true
+            } else if (DailyMysteryBoxRepository.canOpenToday(context)) {
+                showDailyMysteryBox = true
             }
         }
     }
@@ -987,7 +995,7 @@ fun TalkingScreen() {
                         contentColor = Color(0xFF4E342E)
                     )
                 ) {
-                    Text("Start Boli", fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text("Play Boli Game", fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
             }
 
@@ -1073,7 +1081,7 @@ fun TalkingScreen() {
                         contentColor = Color(0xFF4E342E)
                     )
                 ) {
-                    Text("Start Boli", fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text("Play Boli Game", fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))
@@ -1350,7 +1358,7 @@ fun TalkingScreen() {
         }
 
         // Daily Spin button on Home, under the top-left Settings icon.
-        if (currentTab == "Home" && !showTrophyRoom) {
+        if (currentTab == "Home" && !showTrophyRoom && !showShop && !showBoliVoices) {
             Button(
                 onClick = {
                     spinnerAvailableToday = DailySpinnerRepository.canSpinToday(context)
@@ -1381,8 +1389,34 @@ fun TalkingScreen() {
             }
         }
 
+        // Boli Voices button on Home, right under the Daily Spin button.
+        if (currentTab == "Home" && !showTrophyRoom && !showShop && !showBoliVoices) {
+            Button(
+                onClick = { showBoliVoices = true },
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .statusBarsPadding()
+                    .displayCutoutPadding()
+                    .padding(top = 108.dp, start = 12.dp),
+                shape = RoundedCornerShape(20.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFFFFD54F),
+                    contentColor = Color(0xFF4E342E)
+                ),
+                border = BorderStroke(1.dp, Color.White)
+            ) {
+                Text(
+                    text = "🎙️ Boli Voices",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1
+                )
+            }
+        }
+
         // Trophy Room button on Home, under the top-right fortune pill.
-        if (currentTab == "Home" && !showTrophyRoom) {
+        if (currentTab == "Home" && !showTrophyRoom && !showShop && !showBoliVoices) {
             val ownedTrophyCount = remember(unlockRefreshKey) {
                 TrophyRoomRepository.ownedCount(context)
             }
@@ -1403,6 +1437,32 @@ fun TalkingScreen() {
             ) {
                 Text(
                     text = "🏆 Trophy Room ($ownedTrophyCount/${AllTrophies.size})",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
+            }
+        }
+
+        // Shop button on Home, under the Trophy Room pill.
+        if (currentTab == "Home" && !showTrophyRoom && !showShop && !showBoliVoices) {
+            Button(
+                onClick = { showShop = true },
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .statusBarsPadding()
+                    .displayCutoutPadding()
+                    .padding(top = 104.dp, end = 12.dp),
+                shape = RoundedCornerShape(16.dp),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFFFFD54F),
+                    contentColor = Color(0xFF4E342E)
+                ),
+                border = BorderStroke(1.dp, Color.White)
+            ) {
+                Text(
+                    text = "🛍️ Shop",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1
@@ -1434,12 +1494,53 @@ fun TalkingScreen() {
         TrophyRoomScreen(onBack = { showTrophyRoom = false })
     }
 
+    // Shop: full-screen overlay on top of home.
+    if (showShop) {
+        ShopScreen(
+            coins = coins,
+            onCoinsChange = { newCoins ->
+                coins = newCoins
+                saveCoins()
+            },
+            sfxVolume = sfxVolume,
+            onBack = {
+                showShop = false
+                unlockRefreshKey++
+            }
+        )
+    }
+
+    // Boli Voices: full-screen overlay on top of home.
+    if (showBoliVoices) {
+        BoliVoicesScreen(
+            voiceVolume = voiceVolume,
+            onBack = { showBoliVoices = false }
+        )
+    }
+
+    // Daily Mystery Box popup (once a day, after the spinner if both are due).
+    if (showDailyMysteryBox) {
+        DailyMysteryBoxDialog(
+            onDismiss = {
+                showDailyMysteryBox = false
+                unlockRefreshKey++
+            },
+            onBonusCoins = { amount ->
+                coins += amount
+                saveCoins()
+            }
+        )
+    }
+
     // Daily Lucky Spinner popup (auto-pops once on launch if available, or via Daily Spin button).
     if (showDailySpinner) {
         DailySpinnerDialog(
             onDismiss = {
                 showDailySpinner = false
                 spinnerAvailableToday = DailySpinnerRepository.canSpinToday(context)
+                if (DailyMysteryBoxRepository.canOpenToday(context)) {
+                    showDailyMysteryBox = true
+                }
             },
             onBonusCoins = { amount ->
                 coins += amount

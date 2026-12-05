@@ -43,6 +43,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -87,6 +88,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.talkingleo.app.R
@@ -134,14 +136,6 @@ private val BoliOpponents = listOf(
     ),
 )
 
-private val SheruBoliVoices = listOf(
-    R.raw.sheru_bhai_1,
-    R.raw.sheru_bhai_2,
-    R.raw.sheru_bhai_3,
-    R.raw.sheru_bhai_4,
-    R.raw.sheru_bhai_5, // user's own recording: "Arban tarban sharban..." chant
-)
-
 private val TigerBoliVoices = listOf(
     R.raw.tiger_voice_1,
     R.raw.tiger_voice_2,
@@ -163,25 +157,21 @@ private data class BoliTurn(
     val bid: String,
 )
 
-/** Builds a fresh round of escalating random Millions, Billions, and Trillions. */
+/** Builds a fresh 3-round battle of escalating random Millions, Billions, and Trillions — Sheru wins the 3rd round. */
 private fun generateBoliTurns(opponent: BoliOpponent): List<BoliTurn> {
     val t1 = "${(150..950).random()} Million"
     val s1 = "${(10..95).random()} Billion"
     val t2 = "${(120..920).random()} Billion"
     val s2 = "${(5..85).random()} Trillion"
-    val t3 = "${(110..890).random()} Trillion"
-    val s3 = "${(15..99).random()} Million Billion"
-    val t4 = "${(250..999).random()} Trillion"
-    val s4 = "${(100..999).random()} Billion Trillion"
+    val t3 = "${(250..999).random()} Trillion"
+    val s3 = "${(100..999).random()} Billion Trillion"
     return listOf(
         BoliTurn("opponent", "$t1 dollars! I am the king!", opponent.pitch, t1),
         BoliTurn("sheru", "Sheru bids $s1 dollars!", 1.5f, s1),
         BoliTurn("opponent", "$t2 dollars! Nobody beats me!", opponent.pitch, t2),
         BoliTurn("sheru", "Sheru bids $s2 dollars!", 1.5f, s2),
-        BoliTurn("opponent", "$t3 dollars! Take that!", opponent.pitch, t3),
-        BoliTurn("sheru", "Sheru bids $s3 dollars!", 1.5f, s3),
-        BoliTurn("opponent", "$t4... okay, Sheru wins...", opponent.pitch, t4),
-        BoliTurn("sheru", "$s4 dollars! Sheru Bhai wins!", 1.5f, s4),
+        BoliTurn("opponent", "$t3... okay, Sheru wins...", opponent.pitch, t3),
+        BoliTurn("sheru", "$s3 dollars! Sheru Bhai wins!", 1.5f, s3),
     )
 }
 
@@ -403,6 +393,14 @@ fun BoliScreen(
     val sfx = remember { SoundEffects() }
     var sheruVoicePlayer by remember { mutableStateOf<MediaPlayer?>(null) }
 
+    // Boli voice picker (pick screen): which voices (up to 3) Sheru uses in
+    // the match, and the preview player for listening before the match.
+    var showVoicePicker by remember { mutableStateOf(false) }
+    var voiceSelectedIds by remember { mutableStateOf(BoliVoiceRepository.selectedIds(context)) }
+    var voiceUnlockedIds by remember { mutableStateOf(BoliVoiceRepository.unlockedIds(context)) }
+    var previewPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
+    var previewPlayingId by remember { mutableStateOf<String?>(null) }
+
     LaunchedEffect(sfxVolume) {
         sfx.sfxVolume = sfxVolume
     }
@@ -469,6 +467,78 @@ fun BoliScreen(
         sheruVoicePlayer = null
     }
 
+    // Voice-picker preview: plays one Boli voice so the player can listen
+    // before picking it. Tap again to stop.
+    fun stopVoicePreview() {
+        try {
+            previewPlayer?.let {
+                if (it.isPlaying) it.stop()
+                it.release()
+            }
+        } catch (_: Exception) { }
+        previewPlayer = null
+        previewPlayingId = null
+    }
+
+    fun previewBoliVoice(voice: BoliVoiceItem) {
+        val resId = voice.resId ?: return
+        if (previewPlayingId == voice.id) {
+            stopVoicePreview()
+            return
+        }
+        stopVoicePreview()
+        var afd: AssetFileDescriptor? = null
+        try {
+            val player = MediaPlayer()
+            afd = context.resources.openRawResourceFd(resId)
+            player.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+            afd.close()
+            afd = null
+            val v = voiceVolume.coerceIn(0f, 1f)
+            player.setOnCompletionListener {
+                if (previewPlayer === player) {
+                    previewPlayer = null
+                    previewPlayingId = null
+                }
+                try { player.release() } catch (_: Exception) { }
+            }
+            player.setOnErrorListener { _, _, _ ->
+                if (previewPlayer === player) {
+                    previewPlayer = null
+                    previewPlayingId = null
+                }
+                try { player.release() } catch (_: Exception) { }
+                true
+            }
+            player.prepare()
+            player.setVolume(v, v)
+            player.start()
+            previewPlayer = player
+            previewPlayingId = voice.id
+        } catch (_: Exception) {
+            previewPlayingId = null
+        } finally {
+            try { afd?.close() } catch (_: Exception) { }
+        }
+    }
+
+    fun toggleVoiceSelection(voice: BoliVoiceItem) {
+        if (voice.id !in voiceUnlockedIds) return
+        val current = voiceSelectedIds.toMutableList()
+        if (voice.id in current) {
+            current.remove(voice.id)
+        } else {
+            if (current.size >= BoliVoiceRepository.MAX_SELECTED) return
+            current.add(voice.id)
+        }
+        voiceSelectedIds = current
+        BoliVoiceRepository.setSelected(context, current)
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { stopVoicePreview() }
+    }
+
     fun exitBoli() {
         stopAllAudio()
         onBack()
@@ -515,6 +585,7 @@ fun BoliScreen(
     val showMysteryOverlay = phase == "win" && !mysteryOverlayDismissed
 
     fun startBattle(opponent: BoliOpponent) {
+        stopVoicePreview()
         selectedOpponent = opponent
         opponentAsset = resolveOpponentAsset(context, opponent.assetFile)
         lockedItemHint = ""
@@ -548,6 +619,22 @@ fun BoliScreen(
     /** Unlocks either a House, Car, or Bidding Item when the box opens; falls
      *  back to a Rare/Legendary Trophy or +1000 coins if everything is owned. */
     fun rollMysteryPrize() {
+        // 1 in 4: unlock a new Boli voice (only when one with a recording is waiting to be won).
+        if (Random.nextInt(100) < 25) {
+            val voice = BoliVoiceRepository.unlockRandomVoice(context)
+            if (voice != null) {
+                mysteryPrize = MysteryPrize(
+                    badgeText = "🎙️ BOLI VOICE UNLOCKED!",
+                    title = voice.name,
+                    subtitle = "Now in your Boli Voices list — pick it before the next match!",
+                    emoji = "🎙️",
+                    accentColor = Color(0xFFFFD54F),
+                )
+                mysteryOpening = false
+                try { sfx.playTaDa() } catch (_: Exception) { }
+                return
+            }
+        }
         val reward = CollectionUnlockRepository.unlockRandomReward(context)
         mysteryPrize = when (reward) {
             is MysteryUnlockReward.Car -> MysteryPrize(
@@ -619,7 +706,9 @@ fun BoliScreen(
         if (battleKey == 0) return@LaunchedEffect
         val opponent = selectedOpponent ?: return@LaunchedEffect
         val turns = generateBoliTurns(opponent)
-        val shuffledSheruVoices = SheruBoliVoices.shuffled()
+        // Sheru's battle voices: the user's picked (up to 3), or all unlocked
+        // voices when nothing is picked.
+        val shuffledSheruVoices = BoliVoiceRepository.selectedVoiceResIds(context).shuffled()
         val shuffledTigerVoices = TigerBoliVoices.shuffled()
         val shuffledBearVoices = BearBoliVoices.shuffled()
 
@@ -894,6 +983,33 @@ fun BoliScreen(
                             )
                             .padding(vertical = 12.dp)
                     ) {
+                        // Boli voices picker: listen first, pick up to 3 — only
+                        // those play when Sheru bids. Opens before the match.
+                        Button(
+                            onClick = {
+                                voiceUnlockedIds = BoliVoiceRepository.unlockedIds(context)
+                                showVoicePicker = true
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(1.5.dp, Color(0xFFFFD54F)),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color.Black.copy(alpha = 0.55f),
+                                contentColor = Color.White
+                            )
+                        ) {
+                            Text(
+                                text = if (voiceSelectedIds.isEmpty()) "🎙️ Boli Voices: All voices"
+                                else "🎙️ Boli Voices: ${voiceSelectedIds.size}/3 picked",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+
                         // Opponent buttons first (above Choose Arena & Bidding Item).
                         Text(
                             text = "Choose Your Opponent",
@@ -1678,6 +1794,66 @@ fun BoliScreen(
                         onBoxClick = { openMysteryBox() },
                         onPrizeCollected = { mysteryOverlayDismissed = true }
                     )
+                }
+            }
+        }
+
+        // Boli voice picker: listen to each voice first, then pick up to 3.
+        // Only the picked voices play when Sheru bids.
+        if (showVoicePicker) {
+            Dialog(onDismissRequest = { stopVoicePreview(); showVoicePicker = false }) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(Color(0xFF241A14))
+                        .padding(horizontal = 16.dp, vertical = 16.dp)
+                ) {
+                    Text(
+                        text = "🎙️ Pick Boli Voices",
+                        color = Color(0xFFFFD54F),
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Text(
+                        text = "Listen first (▶), then pick up to 3 — only those play in Boli. " +
+                            "Pick none to use all voices.",
+                        color = Color.White.copy(alpha = 0.85f),
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(top = 4.dp, bottom = 10.dp)
+                    )
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(320.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(BoliVoiceCatalog.all, key = { it.id }) { voice ->
+                            BoliVoiceRow(
+                                voice = voice,
+                                isUnlocked = voice.id in voiceUnlockedIds,
+                                isSelected = voice.id in voiceSelectedIds,
+                                isPlaying = previewPlayingId == voice.id,
+                                onPreview = { previewBoliVoice(voice) },
+                                onToggleSelect = { toggleVoiceSelection(voice) }
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Button(
+                        onClick = { stopVoicePreview(); showVoicePicker = false },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFFFFD54F),
+                            contentColor = Color(0xFF4E342E)
+                        )
+                    ) {
+                        Text(
+                            text = "Done — ${voiceSelectedIds.size}/3 picked",
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
         }

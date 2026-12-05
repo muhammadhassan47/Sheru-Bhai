@@ -88,6 +88,7 @@ sealed interface SpinnerReward {
     data class House(val index: Int, val item: LuxuryGalleryItem) : SpinnerReward
     data class Car(val index: Int, val item: LuxuryGalleryItem) : SpinnerReward
     data class Trophy(val item: TrophyItem) : SpinnerReward
+    data class Voice(val voice: BoliVoiceItem) : SpinnerReward
     data object TryAgain : SpinnerReward
 }
 
@@ -204,6 +205,9 @@ object DailySpinnerRepository {
         val trophyPool = (unownedTrophies.shuffled() + AllTrophies.shuffled()).distinctBy { it.id }
         val pickedTrophies = trophyPool.take(2)
 
+        // A locked Boli voice joins the wheel when one with a recording is waiting to be won.
+        val winnableVoice = BoliVoiceRepository.unlockableLockedVoices(context).randomOrNull()
+
         val rawItems = buildList {
             add(biddingSlice(pickedBidding[0], Color.Unspecified))
             add(houseSlice(pickedHouseIdx[0], SheruHouseCollection[pickedHouseIdx[0]], Color.Unspecified))
@@ -234,6 +238,16 @@ object DailySpinnerRepository {
                     SpinnerReward.Trophy(pickedTrophies[1])
                 )
             )
+            if (winnableVoice != null) {
+                add(
+                    SpinnerSlice(
+                        shortLabel(winnableVoice.name),
+                        "🎙️",
+                        Color.Unspecified,
+                        SpinnerReward.Voice(winnableVoice)
+                    )
+                )
+            }
         }.shuffled()
 
         return rawItems.mapIndexed { idx, slice ->
@@ -351,6 +365,31 @@ object DailySpinnerRepository {
                         badge = "🪙 +300 BONUS COINS!",
                         title = reward.item.title,
                         subtitle = "Already in Trophy Room • +300 Coins added!",
+                        emoji = "🪙",
+                        accent = Color(0xFFFFD54F),
+                    )
+                }
+            }
+
+            is SpinnerReward.Voice -> {
+                markSpunToday(context)
+                val unlockedNow = BoliVoiceRepository.unlock(context, reward.voice.id)
+                if (unlockedNow) {
+                    SpinnerOutcome(
+                        isTryAgain = false,
+                        badge = "🎙️ BOLI VOICE UNLOCKED!",
+                        title = reward.voice.name,
+                        subtitle = "Now in your Boli Voices list!",
+                        emoji = "🎙️",
+                        accent = Color(0xFFFFD54F),
+                    )
+                } else {
+                    onBonusCoins(500)
+                    SpinnerOutcome(
+                        isTryAgain = false,
+                        badge = "🪙 +500 BONUS COINS!",
+                        title = reward.voice.name,
+                        subtitle = "Already unlocked • +500 Coins added!",
                         emoji = "🪙",
                         accent = Color(0xFFFFD54F),
                     )
