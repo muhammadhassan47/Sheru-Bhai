@@ -139,6 +139,7 @@ private val SheruBoliVoices = listOf(
     R.raw.sheru_bhai_2,
     R.raw.sheru_bhai_3,
     R.raw.sheru_bhai_4,
+    R.raw.sheru_bhai_5, // user's own recording: "Arban tarban sharban..." chant
 )
 
 private val TigerBoliVoices = listOf(
