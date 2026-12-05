@@ -94,15 +94,6 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
-// YouTube fallback (IFrame Player API via the android-youtube-player
-// library): Google's official YouTube Android Player API is discontinued,
-// so this is the policy-compliant way to play YouTube in an app — it
-// plays through YouTube's own web player. Only used when Cloudinary
-// fails AND the video has a youtubeId (see CloudinaryConfig.kt).
-import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants
-import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer
-import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.listeners.AbstractYouTubePlayerListener
-import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.views.YouTubePlayerView
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -117,11 +108,10 @@ private data class SheruVideo(
     val caption: String,
     val music: String,
     val imageRes: Int,
-    val youtubeId: String?,
 )
 
 /** Videos come from CloudinaryConfig (public IDs, titles, captions,
- *  music, thumbnails, optional YouTube fallback IDs). Likes and comments
+ *  music, thumbnails). Likes and comments
  *  start at 0 — only real likes and real comments from users are shown,
  *  never seeded or fake ones (Google Play's Deceptive Behavior policy
  *  bans fake engagement presented as real). */
@@ -134,7 +124,6 @@ private fun buildVideoList(): List<SheruVideo> {
             caption = item.caption,
             music = item.music,
             imageRes = item.thumbnailRes,
-            youtubeId = item.youtubeId,
         )
     }
 }
@@ -283,9 +272,8 @@ fun VideosScreen() {
  *  Only the current page plays its Cloudinary video (ExoPlayer, adaptive
  *  HLS, looped). Mute is feed-wide: the [muted] state lives in
  *  VideosScreen, so unmuting one video unmutes them all. If Cloudinary
- *  HLS and MP4 both fail and the video has a youtubeId, the YouTube
- *  IFrame player takes over (with all overlays hidden); otherwise the
- *  thumbnail shows instead, so the feed never shows a black screen. */
+ *  HLS and MP4 both fail, the thumbnail shows instead, so the feed
+ *  never shows a black screen. */
 @Composable
 private fun VideoPage(
     video: SheruVideo,
@@ -329,13 +317,6 @@ private fun VideoPage(
     // video that failed once is retried from HLS on the next visit.
     var hasError by remember(video.publicId) { mutableStateOf(false) }
     var triedMp4Fallback by remember(video.publicId) { mutableStateOf(false) }
-    // True once Cloudinary HLS *and* MP4 both failed for this video and
-    // it has a youtubeId: the YouTube IFrame player takes over instead of
-    // the thumbnail. Keyed on publicId only, like the states above — the
-    // player's error listener is created once and must keep writing to
-    // the SAME state objects for the whole life of the page. Once set it
-    // stays for the session; returning to the page shows YouTube again.
-    var showYouTube by remember(video.publicId) { mutableStateOf(false) }
     var isPlaying by remember(video.publicId) { mutableStateOf(true) }
     // True while the player is buffering (e.g. slow internet) — shows the
     // loading spinner in the centre until the video actually plays.
@@ -373,9 +354,7 @@ private fun VideoPage(
                     addListener(object : Player.Listener {
                         override fun onPlayerError(error: PlaybackException) {
                             // HLS failed: fall back to the plain MP4 once
-                            // for this visit. If that fails too, fall back
-                            // to YouTube when this video has a youtubeId;
-                            // only with no youtubeId do we show the
+                            // for this visit. If that fails too, show the
                             // thumbnail fallback (hasError).
                             if (!triedMp4Fallback) {
                                 triedMp4Fallback = true
@@ -385,8 +364,6 @@ private fun VideoPage(
                                     )
                                 )
                                 prepare()
-                            } else if (video.youtubeId != null) {
-                                showYouTube = true
                             } else {
                                 hasError = true
                             }
@@ -416,19 +393,14 @@ private fun VideoPage(
     LaunchedEffect(isCurrent) {
         val p = player ?: return@LaunchedEffect
         if (isCurrent) {
-            // A page that fell back to YouTube stays on YouTube for this
-            // session — do NOT retry Cloudinary behind its back, or the
-            // ExoPlayer could start playing audio under the YouTube video.
-            if (!showYouTube) {
-                if (p.playbackState == Player.STATE_IDLE) {
-                    triedMp4Fallback = false
-                    hasError = false
-                    p.setMediaItem(MediaItem.fromUri(CloudinaryConfig.videoUrl(video.publicId)))
-                    p.prepare()
-                }
-                isPlaying = true
-                p.playWhenReady = true
+            if (p.playbackState == Player.STATE_IDLE) {
+                triedMp4Fallback = false
+                hasError = false
+                p.setMediaItem(MediaItem.fromUri(CloudinaryConfig.videoUrl(video.publicId)))
+                p.prepare()
             }
+            isPlaying = true
+            p.playWhenReady = true
         } else {
             p.playWhenReady = false
         }
@@ -474,52 +446,8 @@ private fun VideoPage(
         playFlashIcon(if (nowPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow)
     }
 
-    // YouTube fallback: only when Cloudinary HLS *and* MP4 both failed
-    // for this video AND it has a youtubeId (null until the user sends
-    // the YouTube links). While the YouTube player shows, showOverlays is
-    // false — EVERY overlay on the page (gradients, tap gestures, sound
-    // button, title/caption, like/comment/share rail, seek bar) is hidden
-    // so nothing sits on top of the YouTube player, per the IFrame terms.
-    // The YouTube player has its own controls and volume; the feed-wide
-    // shared mute state applies to Cloudinary pages only. The YouTube
-    // view only exists while this page is current, so it is created fresh
-    // (and released) on every visit.
-    val youtubeId = video.youtubeId
-    val showYouTubePlayer = isCurrent && showYouTube && youtubeId != null
-    val showOverlays = !showYouTubePlayer
-
     Box(modifier = Modifier.fillMaxSize()) {
-        if (showYouTubePlayer && youtubeId != null) {
-            AndroidView(
-                factory = { ctx ->
-                    YouTubePlayerView(ctx).apply {
-                        addYouTubePlayerListener(object : AbstractYouTubePlayerListener() {
-                            override fun onReady(youTubePlayer: YouTubePlayer) {
-                                // Muted autoplay: WebView blocks autoplay
-                                // with sound, so start muted — the user
-                                // unmutes with YouTube's own volume
-                                // control. Loops on end, like the
-                                // Cloudinary player.
-                                youTubePlayer.mute()
-                                youTubePlayer.loadVideo(youtubeId, 0f)
-                            }
-
-                            override fun onStateChange(
-                                youTubePlayer: YouTubePlayer,
-                                state: PlayerConstants.PlayerState
-                            ) {
-                                if (state == PlayerConstants.PlayerState.ENDED) {
-                                    youTubePlayer.seekTo(0f)
-                                    youTubePlayer.play()
-                                }
-                            }
-                        })
-                    }
-                },
-                onRelease = { it.release() },
-                modifier = Modifier.fillMaxSize()
-            )
-        } else if (showPlayer) {
+        if (showPlayer) {
             AndroidView(
                 factory = { ctx ->
                     PlayerView(ctx).apply {
@@ -541,8 +469,6 @@ private fun VideoPage(
             )
         }
         // Dark gradients top + bottom so text and buttons stay readable.
-        // Hidden while the YouTube player shows (nothing may cover it).
-        if (showOverlays) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -557,14 +483,10 @@ private fun VideoPage(
                     )
                 )
         )
-        }
 
         // Single tap toggles play/pause; double-tap likes. detectTapGestures
         // waits out the double-tap timeout, so a double-tap never also fires
         // onTap, and swipes still scroll the pager.
-        // Hidden while the YouTube player shows, so taps reach the
-        // YouTube player's own controls instead of ours.
-        if (showOverlays) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -578,10 +500,9 @@ private fun VideoPage(
                     )
                 }
         )
-        }
 
         // Play/pause flash icon in the centre on single tap (TikTok style).
-        if (flashTick > 0 && showOverlays) {
+        if (flashTick > 0) {
             Icon(
                 imageVector = flashIcon,
                 contentDescription = null,
@@ -598,7 +519,7 @@ private fun VideoPage(
         }
 
         // Big heart that pops in the centre on double-tap.
-        if (heartTick > 0 && showOverlays) {
+        if (heartTick > 0) {
             Icon(
                 imageVector = Icons.Filled.Favorite,
                 contentDescription = null,
@@ -615,9 +536,8 @@ private fun VideoPage(
         }
 
         // Loading spinner while the video buffers (slow internet) — only
-        // while a real video is playing, never on the thumbnail fallback
-        // or the YouTube player.
-        if (showPlayer && isBuffering && showOverlays) {
+        // while a real video is playing, never on the thumbnail fallback.
+        if (showPlayer && isBuffering) {
             CircularProgressIndicator(
                 color = Color(0xFFFFD54F),
                 strokeWidth = 4.dp,
@@ -632,7 +552,7 @@ private fun VideoPage(
         // the click — never via a LaunchedEffect alone — so every tap flips
         // both the feed-wide state and the player's volume together, and
         // the icon always matches the actual volume.
-        if (showPlayer && showOverlays) {
+        if (showPlayer) {
             IconButton(
                 onClick = {
                     val p = player ?: return@IconButton
@@ -657,8 +577,6 @@ private fun VideoPage(
         }
 
         // Bottom-left: who posted it, title, caption, music line.
-        // Hidden while the YouTube player shows.
-        if (showOverlays) {
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
@@ -715,11 +633,8 @@ private fun VideoPage(
                 )
             }
         }
-        }
 
         // Right action rail: like / comment / share, like the real apps.
-        // Hidden while the YouTube player shows.
-        if (showOverlays) {
         Column(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
@@ -793,11 +708,10 @@ private fun VideoPage(
                 )
             }
         }
-        }
 
         // Red seek bar: thin progress line just above the bottom nav.
         // Drag it to seek forward/backward in the video.
-        if (showPlayer && showOverlays) {
+        if (showPlayer) {
             VideoSeekBar(
                 player = player,
                 modifier = Modifier
