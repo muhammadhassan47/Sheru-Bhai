@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.res.AssetFileDescriptor
 import android.graphics.Bitmap
 import android.graphics.RenderEffect
+import androidx.compose.ui.graphics.asComposeRenderEffect
 import android.graphics.Shader
 import android.media.MediaPlayer
 import android.os.Build
@@ -733,8 +734,8 @@ fun BoliScreen(
                 .graphicsLayer {
                     if (showMysteryOverlay && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                         renderEffect = RenderEffect.createBlurEffect(
-                            22f, 22f, Shader.TileMode.CLAMP
-                        )
+                            22f, 22f, Shader.TileMode.CLAMP).asComposeRenderEffect()
+
                     }
                 }
         ) {
@@ -749,8 +750,8 @@ fun BoliScreen(
                 .graphicsLayer {
                     if (showMysteryOverlay && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                         renderEffect = RenderEffect.createBlurEffect(
-                            22f, 22f, Shader.TileMode.CLAMP
-                        )
+                            22f, 22f, Shader.TileMode.CLAMP).asComposeRenderEffect()
+
                     }
                 }
         ) {
@@ -1369,342 +1370,6 @@ fun BoliScreen(
                     }
                 }
 
-                @Composable
-                fun MysteryBoxPanel(
-                    modifier: Modifier = Modifier,
-                    onPrizeCollected: (() -> Unit)? = null,
-                ) {
-                    var entered by remember { mutableStateOf(false) }
-                    LaunchedEffect(Unit) {
-                        delay(120)
-                        entered = true
-                    }
-
-                    val idlePulse = rememberInfiniteTransition(label = "big_mystery_idle")
-                    val idleBreath by idlePulse.animateFloat(
-                        initialValue = 0.96f,
-                        targetValue = 1.05f,
-                        animationSpec = infiniteRepeatable(
-                            tween(900, easing = FastOutSlowInEasing),
-                            RepeatMode.Reverse
-                        ),
-                        label = "idle_breath"
-                    )
-                    val idleTilt by idlePulse.animateFloat(
-                        initialValue = -2.5f,
-                        targetValue = 2.5f,
-                        animationSpec = infiniteRepeatable(
-                            tween(650, easing = LinearEasing),
-                            RepeatMode.Reverse
-                        ),
-                        label = "idle_tilt"
-                    )
-                    val openingShake by idlePulse.animateFloat(
-                        initialValue = -11f,
-                        targetValue = 11f,
-                        animationSpec = infiniteRepeatable(
-                            tween(90, easing = LinearEasing),
-                            RepeatMode.Reverse
-                        ),
-                        label = "opening_shake"
-                    )
-                    val glowAlpha by idlePulse.animateFloat(
-                        initialValue = 0.45f,
-                        targetValue = 0.95f,
-                        animationSpec = infiniteRepeatable(
-                            tween(700, easing = LinearEasing),
-                            RepeatMode.Reverse
-                        ),
-                        label = "glow_alpha"
-                    )
-
-                    val enterScale by animateFloatAsState(
-                        targetValue = if (entered) 1f else 0.4f,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessMediumLow
-                        ),
-                        label = "big_box_enter"
-                    )
-                    val openBurstScale by animateFloatAsState(
-                        targetValue = when {
-                            mysteryOpening -> 1.24f
-                            else -> 1f
-                        },
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessMedium
-                        ),
-                        label = "big_box_open"
-                    )
-                    val prizeScale by animateFloatAsState(
-                        targetValue = if (mysteryPrize != null) 1f else 0.55f,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessLow
-                        ),
-                        label = "prize_pop"
-                    )
-                    val prizeAlpha by animateFloatAsState(
-                        targetValue = if (mysteryPrize != null) 1f else 0f,
-                        animationSpec = tween(durationMillis = 320),
-                        label = "prize_alpha"
-                    )
-
-                    // Explosion burst when the box opens: gold particles fly
-                    // outward with a bright flash, then the prize pops in.
-                    val explosionAnim = remember { Animatable(0f) }
-                    val explosionParticles = remember {
-                        val rnd = Random(20261205L)
-                        val golds = listOf(
-                            Color(0xFFFFD54F), Color(0xFFFFF8E1),
-                            Color(0xFFFFB300), Color(0xFFFFE082)
-                        )
-                        List(26) { i ->
-                            val angleDeg = (i * 360f / 26f) + rnd.nextFloat() * 12f
-                            ExplosionParticle(
-                                angleRad = angleDeg * PI.toFloat() / 180f,
-                                distance = 0.55f + rnd.nextFloat() * 0.45f,
-                                sizePx = 5f + rnd.nextFloat() * 9f,
-                                color = golds[i % golds.size]
-                            )
-                        }
-                    }
-                    LaunchedEffect(mysteryOpening) {
-                        if (mysteryOpening) {
-                            explosionAnim.snapTo(0f)
-                            explosionAnim.animateTo(
-                                1f,
-                                tween(850, easing = FastOutSlowInEasing)
-                            )
-                        } else {
-                            explosionAnim.snapTo(0f)
-                        }
-                    }
-
-                    Column(
-                        modifier = modifier,
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        val prize = mysteryPrize
-                        if (prize == null) {
-                            Text(
-                                text = if (mysteryOpening) {
-                                    "✨ OPENING MYSTERY BOX..."
-                                } else {
-                                    "🎁 MYSTERY BOX — TAP TO OPEN!"
-                                },
-                                color = Color(0xFFFFD54F),
-                                fontSize = if (isLandscape) 13.sp else 15.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                maxLines = 1
-                            )
-
-                            val boxSize = if (isLandscape) 118.dp else 148.dp
-                            val currentScale = enterScale * openBurstScale *
-                                (if (!mysteryBoxTapped) idleBreath else 1f)
-                            val currentRot = when {
-                                mysteryOpening -> openingShake
-                                !mysteryBoxTapped -> idleTilt
-                                else -> 0f
-                            }
-
-                            Box(
-                                modifier = Modifier
-                                    .size(boxSize + 150.dp)
-                                    .clickable(enabled = !mysteryBoxTapped) { openMysteryBox() },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                // Expanding golden aura behind the big mystery box.
-                                Canvas(modifier = Modifier.fillMaxSize()) {
-                                    drawCircle(
-                                        brush = Brush.radialGradient(
-                                            listOf(
-                                                Color(0xFFFFD54F).copy(
-                                                    alpha = if (mysteryOpening) 0.78f else glowAlpha * 0.45f
-                                                ),
-                                                Color.Transparent
-                                            ),
-                                            center = center,
-                                            radius = size.minDimension * 0.5f
-                                        ),
-                                        radius = size.minDimension * 0.5f
-                                    )
-                                }
-
-                                Box(
-                                    modifier = Modifier
-                                        .size(boxSize)
-                                        .scale(currentScale)
-                                        .rotate(currentRot)
-                                        .clip(RoundedCornerShape(24.dp))
-                                        .background(
-                                            Brush.verticalGradient(
-                                                listOf(Color(0xFFFFE082), Color(0xFFFFB300))
-                                            )
-                                        )
-                                        .border(
-                                            width = 3.5.dp,
-                                            color = Color(0xFFFFF8E1),
-                                            shape = RoundedCornerShape(24.dp)
-                                        ),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.Center
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(R.drawable.ic_gift),
-                                            contentDescription = "Mystery box",
-                                            tint = Color(0xFF4E342E),
-                                            modifier = Modifier.size(
-                                                if (isLandscape) 52.dp else 64.dp
-                                            )
-                                        )
-                                        Spacer(modifier = Modifier.height(2.dp))
-                                        Box(
-                                            modifier = Modifier
-                                                .background(Color(0xFF4E342E), RoundedCornerShape(10.dp))
-                                                .padding(horizontal = 10.dp, vertical = 3.dp)
-                                        ) {
-                                            Text(
-                                                text = if (mysteryOpening) "UNLOCKING..." else "TAP TO OPEN",
-                                                color = Color(0xFFFFD54F),
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                maxLines = 1
-                                            )
-                                        }
-                                    }
-                                }
-
-                                // Explosion overlay: gold particles burst outward
-                                // from the box with a bright flash when it opens.
-                                if (explosionAnim.value > 0f) {
-                                    val burst = explosionAnim.value
-                                    val eased = 1f - (1f - burst) * (1f - burst)
-                                    Canvas(modifier = Modifier.fillMaxSize()) {
-                                        val cx = size.width / 2f
-                                        val cy = size.height / 2f
-                                        val maxDist = size.minDimension * 0.48f
-                                        drawCircle(
-                                            color = Color(0xFFFFF8E1).copy(
-                                                alpha = (1f - burst) * 0.9f
-                                            ),
-                                            radius = size.minDimension * 0.28f * (0.5f + burst),
-                                            center = Offset(cx, cy)
-                                        )
-                                        explosionParticles.forEach { pt ->
-                                            val d = pt.distance * maxDist * eased
-                                            drawCircle(
-                                                color = pt.color.copy(alpha = 1f - burst),
-                                                radius = pt.sizePx * (1f - burst * 0.5f),
-                                                center = Offset(
-                                                    cx + cos(pt.angleRad) * d,
-                                                    cy + sin(pt.angleRad) * d
-                                                )
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        } else {
-                            // Animated unlocked reward card (House, Car, or Bidding Item).
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .scale(prizeScale)
-                                    .alpha(prizeAlpha)
-                                    .clip(RoundedCornerShape(20.dp))
-                                    .background(Color.Black.copy(alpha = 0.68f))
-                                    .border(2.dp, prize.accentColor, RoundedCornerShape(20.dp))
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .background(prize.accentColor, RoundedCornerShape(10.dp))
-                                        .padding(horizontal = 10.dp, vertical = 3.dp)
-                                ) {
-                                    Text(
-                                        text = prize.badgeText,
-                                        color = Color(0xFF3E2723),
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        maxLines = 1
-                                    )
-                                }
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    if (prize.imageRes != null) {
-                                        Image(
-                                            painter = painterResource(prize.imageRes),
-                                            contentDescription = prize.title,
-                                            modifier = Modifier
-                                                .size(if (isLandscape) 60.dp else 72.dp)
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .background(Color.Black.copy(alpha = 0.35f)),
-                                            contentScale = ContentScale.Crop
-                                        )
-                                    } else {
-                                        Text(
-                                            text = prize.emoji,
-                                            fontSize = 44.sp
-                                        )
-                                    }
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = prize.title,
-                                            color = Color.White,
-                                            fontSize = if (isLandscape) 14.sp else 16.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Spacer(modifier = Modifier.height(2.dp))
-                                        Text(
-                                            text = prize.subtitle,
-                                            color = prize.accentColor,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-
-                                // Collect button (only in the centred overlay): closes
-                                // the overlay and returns to the win screen.
-                                if (onPrizeCollected != null) {
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    Button(
-                                        onClick = onPrizeCollected,
-                                        modifier = Modifier.fillMaxWidth(),
-                                        shape = RoundedCornerShape(18.dp),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = Color(0xFFFFD54F),
-                                            contentColor = Color(0xFF4E342E)
-                                        )
-                                    ) {
-                                        Text(
-                                            text = "🎉 Collect Prize!",
-                                            fontSize = 15.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            maxLines = 1
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
 
                 @Composable
                 fun ShareVictoryButton(modifier: Modifier = Modifier) {
@@ -2032,8 +1697,356 @@ fun BoliScreen(
                 ) {
                     MysteryBoxPanel(
                         modifier = Modifier.fillMaxWidth(),
+                        mysteryBoxTapped = mysteryBoxTapped,
+                        mysteryPrize = mysteryPrize,
+                        mysteryOpening = mysteryOpening,
+                        isLandscape = isLandscape,
+                        onBoxClick = { openMysteryBox() },
                         onPrizeCollected = { mysteryOverlayDismissed = true }
                     )
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun MysteryBoxPanel(
+    modifier: Modifier = Modifier,
+    mysteryBoxTapped: Boolean,
+    mysteryPrize: MysteryPrize?,
+    mysteryOpening: Boolean,
+    isLandscape: Boolean,
+    onBoxClick: () -> Unit,
+    onPrizeCollected: (() -> Unit)? = null,
+) {
+    var entered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(120)
+        entered = true
+    }
+
+    val idlePulse = rememberInfiniteTransition(label = "big_mystery_idle")
+    val idleBreath by idlePulse.animateFloat(
+        initialValue = 0.96f,
+        targetValue = 1.05f,
+        animationSpec = infiniteRepeatable(
+            tween(900, easing = FastOutSlowInEasing),
+            RepeatMode.Reverse
+        ),
+        label = "idle_breath"
+    )
+    val idleTilt by idlePulse.animateFloat(
+        initialValue = -2.5f,
+        targetValue = 2.5f,
+        animationSpec = infiniteRepeatable(
+            tween(650, easing = LinearEasing),
+            RepeatMode.Reverse
+        ),
+        label = "idle_tilt"
+    )
+    val openingShake by idlePulse.animateFloat(
+        initialValue = -11f,
+        targetValue = 11f,
+        animationSpec = infiniteRepeatable(
+            tween(90, easing = LinearEasing),
+            RepeatMode.Reverse
+        ),
+        label = "opening_shake"
+    )
+    val glowAlpha by idlePulse.animateFloat(
+        initialValue = 0.45f,
+        targetValue = 0.95f,
+        animationSpec = infiniteRepeatable(
+            tween(700, easing = LinearEasing),
+            RepeatMode.Reverse
+        ),
+        label = "glow_alpha"
+    )
+
+    val enterScale by animateFloatAsState(
+        targetValue = if (entered) 1f else 0.4f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "big_box_enter"
+    )
+    val openBurstScale by animateFloatAsState(
+        targetValue = when {
+            mysteryOpening -> 1.24f
+            else -> 1f
+        },
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "big_box_open"
+    )
+    val prizeScale by animateFloatAsState(
+        targetValue = if (mysteryPrize != null) 1f else 0.55f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessLow
+        ),
+        label = "prize_pop"
+    )
+    val prizeAlpha by animateFloatAsState(
+        targetValue = if (mysteryPrize != null) 1f else 0f,
+        animationSpec = tween(durationMillis = 320),
+        label = "prize_alpha"
+    )
+
+    // Explosion burst when the box opens: gold particles fly
+    // outward with a bright flash, then the prize pops in.
+    val explosionAnim = remember { Animatable(0f) }
+    val explosionParticles = remember {
+        val rnd = Random(20261205L)
+        val golds = listOf(
+            Color(0xFFFFD54F), Color(0xFFFFF8E1),
+            Color(0xFFFFB300), Color(0xFFFFE082)
+        )
+        List(26) { i ->
+            val angleDeg = (i * 360f / 26f) + rnd.nextFloat() * 12f
+            ExplosionParticle(
+                angleRad = angleDeg * PI.toFloat() / 180f,
+                distance = 0.55f + rnd.nextFloat() * 0.45f,
+                sizePx = 5f + rnd.nextFloat() * 9f,
+                color = golds[i % golds.size]
+            )
+        }
+    }
+    LaunchedEffect(mysteryOpening) {
+        if (mysteryOpening) {
+            explosionAnim.snapTo(0f)
+            explosionAnim.animateTo(
+                1f,
+                tween(850, easing = FastOutSlowInEasing)
+            )
+        } else {
+            explosionAnim.snapTo(0f)
+        }
+    }
+
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        val prize = mysteryPrize
+        if (prize == null) {
+            Text(
+                text = if (mysteryOpening) {
+                    "✨ OPENING MYSTERY BOX..."
+                } else {
+                    "🎁 MYSTERY BOX — TAP TO OPEN!"
+                },
+                color = Color(0xFFFFD54F),
+                fontSize = if (isLandscape) 13.sp else 15.sp,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1
+            )
+
+            val boxSize = if (isLandscape) 118.dp else 148.dp
+            val currentScale = enterScale * openBurstScale *
+                (if (!mysteryBoxTapped) idleBreath else 1f)
+            val currentRot = when {
+                mysteryOpening -> openingShake
+                !mysteryBoxTapped -> idleTilt
+                else -> 0f
+            }
+
+            Box(
+                modifier = Modifier
+                    .size(boxSize + 150.dp)
+                    .clickable(enabled = !mysteryBoxTapped) { onBoxClick() },
+                contentAlignment = Alignment.Center
+            ) {
+                // Expanding golden aura behind the big mystery box.
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            listOf(
+                                Color(0xFFFFD54F).copy(
+                                    alpha = if (mysteryOpening) 0.78f else glowAlpha * 0.45f
+                                ),
+                                Color.Transparent
+                            ),
+                            center = center,
+                            radius = size.minDimension * 0.5f
+                        ),
+                        radius = size.minDimension * 0.5f
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .size(boxSize)
+                        .scale(currentScale)
+                        .rotate(currentRot)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color(0xFFFFE082), Color(0xFFFFB300))
+                            )
+                        )
+                        .border(
+                            width = 3.5.dp,
+                            color = Color(0xFFFFF8E1),
+                            shape = RoundedCornerShape(24.dp)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_gift),
+                            contentDescription = "Mystery box",
+                            tint = Color(0xFF4E342E),
+                            modifier = Modifier.size(
+                                if (isLandscape) 52.dp else 64.dp
+                            )
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Box(
+                            modifier = Modifier
+                                .background(Color(0xFF4E342E), RoundedCornerShape(10.dp))
+                                .padding(horizontal = 10.dp, vertical = 3.dp)
+                        ) {
+                            Text(
+                                text = if (mysteryOpening) "UNLOCKING..." else "TAP TO OPEN",
+                                color = Color(0xFFFFD54F),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+
+                // Explosion overlay: gold particles burst outward
+                // from the box with a bright flash when it opens.
+                if (explosionAnim.value > 0f) {
+                    val burst = explosionAnim.value
+                    val eased = 1f - (1f - burst) * (1f - burst)
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val cx = size.width / 2f
+                        val cy = size.height / 2f
+                        val maxDist = size.minDimension * 0.48f
+                        drawCircle(
+                            color = Color(0xFFFFF8E1).copy(
+                                alpha = (1f - burst) * 0.9f
+                            ),
+                            radius = size.minDimension * 0.28f * (0.5f + burst),
+                            center = Offset(cx, cy)
+                        )
+                        explosionParticles.forEach { pt ->
+                            val d = pt.distance * maxDist * eased
+                            drawCircle(
+                                color = pt.color.copy(alpha = 1f - burst),
+                                radius = pt.sizePx * (1f - burst * 0.5f),
+                                center = Offset(
+                                    cx + cos(pt.angleRad) * d,
+                                    cy + sin(pt.angleRad) * d
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+        } else {
+            // Animated unlocked reward card (House, Car, or Bidding Item).
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .scale(prizeScale)
+                    .alpha(prizeAlpha)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Color.Black.copy(alpha = 0.68f))
+                    .border(2.dp, prize.accentColor, RoundedCornerShape(20.dp))
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .background(prize.accentColor, RoundedCornerShape(10.dp))
+                        .padding(horizontal = 10.dp, vertical = 3.dp)
+                ) {
+                    Text(
+                        text = prize.badgeText,
+                        color = Color(0xFF3E2723),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    if (prize.imageRes != null) {
+                        Image(
+                            painter = painterResource(prize.imageRes),
+                            contentDescription = prize.title,
+                            modifier = Modifier
+                                .size(if (isLandscape) 60.dp else 72.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color.Black.copy(alpha = 0.35f)),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Text(
+                            text = prize.emoji,
+                            fontSize = 44.sp
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = prize.title,
+                            color = Color.White,
+                            fontSize = if (isLandscape) 14.sp else 16.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = prize.subtitle,
+                            color = prize.accentColor,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                // Collect button (only in the centred overlay): closes
+                // the overlay and returns to the win screen.
+                if (onPrizeCollected != null) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Button(
+                        onClick = onPrizeCollected,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(18.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFFFFD54F),
+                            contentColor = Color(0xFF4E342E)
+                        )
+                    ) {
+                        Text(
+                            text = "🎉 Collect Prize!",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
         }
