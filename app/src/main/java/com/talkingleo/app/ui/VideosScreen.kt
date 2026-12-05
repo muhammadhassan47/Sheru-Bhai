@@ -114,7 +114,7 @@ private val FakeCommentsPool = listOf(
  *  music, thumbnails). Likes are seeded per video (stable across
  *  scrolls), random from a few thousand up to 3.6 million. */
 private fun buildVideoList(): List<SheruVideo> {
-    return CloudinaryConfig.VIDEOS.mapIndexed { idx, item ->
+    return VIDEOS.mapIndexed { idx, item ->
         val rnd = Random(20261205L + idx * 7919L)
         SheruVideo(
             id = idx,
