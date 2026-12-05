@@ -3,6 +3,7 @@ package com.talkingleo.app.ui
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +36,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -154,33 +157,63 @@ val AllTrophies = listOf(
     TrophyItem("quantum_supercomputer", "Quantum Computer", "💻", TrophyRarity.LEGENDARY),
 )
 
-/** Real icon for a trophy, picked by category keywords in its id/title.
- *  The icons are Lucide icons (ISC licence, free) converted to Android
- *  vector drawables in res/drawable/ic_*.xml — one icon per category,
- *  tinted by rarity in the card, instead of a plain emoji. */
+/** Real coloured icon for a trophy, picked by category keywords in its id/title.
+ *  The icons are REAL images, not thin outlines:
+ *  - vinish.dev 2D game assets (CC BY 4.0, free for commercial use):
+ *    rendered 3D-style trophy/medal/treasure PNGs in res/drawable-nodpi
+ *    (trophy_*.png, treasure_*.png). Credit line belongs in the About /
+ *    Settings screen: "2D game assets by vinish.dev, CC BY 4.0".
+ *  - game-icons.net (CC BY 3.0, free): filled solid-colour vector icons
+ *    in res/drawable/gi_*.xml, each baked with a strong game colour.
+ *  One icon per category — the image itself carries the colour, so the
+ *  card must NOT tint it (locked trophies only get a greyscale filter). */
 @DrawableRes
 fun trophyIconRes(trophy: TrophyItem): Int {
     val key = (trophy.id + " " + trophy.title).lowercase()
     return when {
-        "crown" in key || "tiara" in key -> R.drawable.ic_crown
-        "car" in key || "hypercar" in key -> R.drawable.ic_car
-        "jet" in key || "rocket" in key || "helicopter" in key || "rover" in key -> R.drawable.ic_rocket
-        "yacht" in key || "anchor" in key -> R.drawable.ic_anchor
-        "house" in key || "mansion" in key || "palace" in key || "throne" in key ||
-                "island" in key || "base" in key -> R.drawable.ic_home
-        "gem" in key || "diamond" in key || "ruby" in key || "emerald" in key ||
-                "sapphire" in key || "stone" in key || "necklace" in key ||
-                "ring" in key || "pendant" in key || "crystal" in key -> R.drawable.ic_gem
-        "medal" in key -> R.drawable.ic_medal
-        "star" in key || "universe" in key || "galaxy" in key || "moon" in key ||
-                "space" in key || "phoenix" in key -> R.drawable.ic_star
-        "coin" in key || "bill" in key || "money" in key -> R.drawable.ic_coins
-        "key" in key -> R.drawable.ic_key
-        "watch" in key || "hourglass" in key -> R.drawable.ic_watch
-        "shield" in key -> R.drawable.ic_shield
-        "mic" in key || "guitar" in key || "piano" in key -> R.drawable.ic_mic
-        "lion" in key || "dragon" in key -> R.drawable.ic_sparkles
-        else -> R.drawable.ic_trophy
+        "scepter" in key -> R.drawable.treasure_sceptre
+        "crown" in key || "tiara" in key -> R.drawable.gi_crown
+        "orb" in key -> R.drawable.treasure_royal_orb
+        "moon" in key -> R.drawable.gi_moon
+        "car" in key || "hypercar" in key || "rover" in key -> R.drawable.gi_race_car
+        "jet" in key -> R.drawable.gi_jet
+        "helicopter" in key -> R.drawable.gi_helicopter
+        "rocket" in key -> R.drawable.gi_rocket
+        "yacht" in key || "anchor" in key -> R.drawable.gi_anchor
+        "island" in key -> R.drawable.gi_island
+        "throne" in key -> R.drawable.treasure_royal_orb
+        "house" in key || "mansion" in key || "palace" in key -> R.drawable.gi_house
+        "gem" in key || "diamond" in key || "emerald" in key ||
+                "sapphire" in key || "stone" in key -> R.drawable.treasure_gem_pouch
+        "ruby" in key || "ring" in key -> R.drawable.treasure_ruby_ring
+        "necklace" in key || "pendant" in key -> R.drawable.treasure_jewellery_box
+        "crystal" in key -> R.drawable.trophy_crystal
+        "medal" in key -> R.drawable.trophy_medal
+        "belt" in key -> R.drawable.trophy_belt
+        "rosette" in key -> R.drawable.trophy_rosette
+        "plaque" in key -> R.drawable.trophy_plaque
+        "ball" in key -> R.drawable.trophy_ball
+        "column" in key -> R.drawable.trophy_column
+        "star" in key -> R.drawable.trophy_star
+        "universe" in key || "galaxy" in key || "space" in key -> R.drawable.gi_star_swirl
+        "phoenix" in key -> R.drawable.gi_dragon
+        "coin" in key -> R.drawable.treasure_gold_coin
+        "bill" in key || "cash" in key -> R.drawable.treasure_cash
+        "money" in key -> R.drawable.treasure_money_bag
+        "bar" in key -> R.drawable.treasure_gold_bar
+        "key" in key -> R.drawable.gi_key
+        "watch" in key -> R.drawable.gi_watch
+        "hourglass" in key -> R.drawable.gi_hourglass
+        "shield" in key -> R.drawable.gi_shield
+        "mic" in key -> R.drawable.gi_mic
+        "guitar" in key -> R.drawable.gi_guitar
+        "piano" in key -> R.drawable.gi_piano
+        "lion" in key -> R.drawable.gi_lion
+        "dragon" in key -> R.drawable.gi_dragon
+        "sword" in key -> R.drawable.gi_sword
+        "chest" in key || "vault" in key -> R.drawable.gi_chest
+        "cup" in key || "trophy" in key -> R.drawable.trophy_gold_cup
+        else -> R.drawable.trophy_gold_cup
     }
 }
 
@@ -365,14 +398,18 @@ fun TrophyRoomScreen(onBack: () -> Unit) {
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Icon(
+                            // Real coloured image — NO tint, so the gold /
+                            // ruby / emerald colours show as they are. Locked
+                            // trophies are greyed out instead of recoloured.
+                            Image(
                                 painter = painterResource(trophyIconRes(trophy)),
                                 contentDescription = trophy.title,
-                                tint = if (isOwned) trophy.rarity.color
-                                else Color.Gray.copy(alpha = 0.5f),
                                 modifier = Modifier
-                                    .size(40.dp)
-                                    .alpha(if (isOwned) 1f else 0.35f)
+                                    .size(56.dp)
+                                    .alpha(if (isOwned) 1f else 0.4f),
+                                colorFilter = if (isOwned) null else ColorFilter.colorMatrix(
+                                    ColorMatrix().apply { setToSaturation(0f) }
+                                )
                             )
                             Text(
                                 text = trophy.title,

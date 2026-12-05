@@ -4,7 +4,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.AssetFileDescriptor
 import android.graphics.Bitmap
+import android.graphics.RenderEffect
+import android.graphics.Shader
 import android.media.MediaPlayer
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.annotation.RawRes
 import androidx.compose.animation.core.Animatable
@@ -75,6 +78,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -491,6 +495,12 @@ fun BoliScreen(
     var mysteryBoxTapped by remember { mutableStateOf(false) }
     var mysteryPrize by remember { mutableStateOf<MysteryPrize?>(null) }
     var mysteryOpening by remember { mutableStateOf(false) }
+    // Mystery Box overlay: shown centred on a blurred screen after a win,
+    // until the player collects the prize (or taps outside once revealed).
+    var mysteryOverlayDismissed by remember { mutableStateOf(false) }
+
+    /** True while the centred Mystery Box overlay is covering the win screen. */
+    val showMysteryOverlay = phase == "win" && !mysteryOverlayDismissed
 
     fun startBattle(opponent: BoliOpponent) {
         selectedOpponent = opponent
@@ -511,6 +521,7 @@ fun BoliScreen(
         mysteryBoxTapped = false
         mysteryPrize = null
         mysteryOpening = false
+        mysteryOverlayDismissed = false
         phase = "battle"
         battleKey++
     }
@@ -714,13 +725,34 @@ fun BoliScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
         // Dynamic arena background (Royal, Mars, Jupiter, Futuristic, Diamond Vault).
-        BoliArenaBackground(selectedArena)
+        // Blurred while the Mystery Box overlay is up (API 31+; older phones
+        // just get the dark scrim, which still looks premium).
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    if (showMysteryOverlay && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        renderEffect = RenderEffect.createBlurEffect(
+                            22f, 22f, Shader.TileMode.CLAMP
+                        )
+                    }
+                }
+        ) {
+            BoliArenaBackground(selectedArena)
+        }
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
+                .graphicsLayer {
+                    if (showMysteryOverlay && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        renderEffect = RenderEffect.createBlurEffect(
+                            22f, 22f, Shader.TileMode.CLAMP
+                        )
+                    }
+                }
         ) {
             // Top bar: back button, current arena switcher pill, and current bid (portrait).
             Row(
@@ -1338,7 +1370,10 @@ fun BoliScreen(
                 }
 
                 @Composable
-                fun MysteryBoxPanel(modifier: Modifier = Modifier) {
+                fun MysteryBoxPanel(
+                    modifier: Modifier = Modifier,
+                    onPrizeCollected: (() -> Unit)? = null,
+                ) {
                     var entered by remember { mutableStateOf(false) }
                     LaunchedEffect(Unit) {
                         delay(120)
@@ -1644,6 +1679,28 @@ fun BoliScreen(
                                         )
                                     }
                                 }
+
+                                // Collect button (only in the centred overlay): closes
+                                // the overlay and returns to the win screen.
+                                if (onPrizeCollected != null) {
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Button(
+                                        onClick = onPrizeCollected,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(18.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = Color(0xFFFFD54F),
+                                            contentColor = Color(0xFF4E342E)
+                                        )
+                                    ) {
+                                        Text(
+                                            text = "🎉 Collect Prize!",
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -1743,6 +1800,7 @@ fun BoliScreen(
                     mysteryBoxTapped = false
                     mysteryPrize = null
                     mysteryOpening = false
+                    mysteryOverlayDismissed = false
                 }
 
                 if (isLandscape) {
@@ -1807,7 +1865,6 @@ fun BoliScreen(
                                         textAlign = TextAlign.Center
                                     )
                                 }
-                                MysteryBoxPanel(modifier = Modifier.fillMaxWidth())
                                 ShareVictoryButton(modifier = Modifier.fillMaxWidth())
                             } else if (currentBid.isNotBlank()) {
                                 Box(
@@ -1900,11 +1957,6 @@ fun BoliScreen(
                                 )
                             }
                         }
-                        MysteryBoxPanel(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 8.dp)
-                        )
                         ShareVictoryButton(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1951,6 +2003,37 @@ fun BoliScreen(
                             PauseResumeButton()
                         }
                     }
+                }
+            }
+        }
+
+        // Mystery Box overlay: the box sits dead-centre on a blurred +
+        // dimmed screen. Tapping outside does nothing while the box is
+        // opening (so the animation can't be skipped); once the prize is
+        // revealed, tapping outside or "Collect Prize!" closes it.
+        if (showMysteryOverlay) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.72f))
+                    // Always consumes taps (so nothing behind the overlay can
+                    // be hit by accident); only dismisses once the prize is
+                    // revealed — never mid-animation.
+                    .clickable {
+                        if (mysteryPrize != null) mysteryOverlayDismissed = true
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    MysteryBoxPanel(
+                        modifier = Modifier.fillMaxWidth(),
+                        onPrizeCollected = { mysteryOverlayDismissed = true }
+                    )
                 }
             }
         }

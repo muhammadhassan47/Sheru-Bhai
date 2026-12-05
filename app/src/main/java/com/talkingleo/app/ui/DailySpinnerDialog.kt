@@ -78,6 +78,7 @@ import java.time.LocalDate
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.math.tan
 import kotlin.random.Random
 import kotlinx.coroutines.launch
 
@@ -723,7 +724,9 @@ private fun SpinnerWheelCanvas(
     val labelPaint = remember {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = android.graphics.Color.WHITE
-            textAlign = Paint.Align.RIGHT
+            // CENTRE-aligned: each line is centred on its own radius so it
+            // can never run into the hub or a neighbouring wedge.
+            textAlign = Paint.Align.CENTER
             isFakeBoldText = true
             setShadowLayer(4f, 1.5f, 1.5f, android.graphics.Color.argb(200, 0, 0, 0))
         }
@@ -788,20 +791,55 @@ private fun SpinnerWheelCanvas(
                     val midAngle = startAngle + sweep / 2f
                     rotate(degrees = midAngle, pivot = Offset(cx, cy)) {
                         val nc = drawContext.canvas.nativeCanvas
-                        emojiPaint.textSize = wheelRadius * 0.21f
+                        // Emoji near the outer rim, small enough to stay inside.
+                        emojiPaint.textSize = wheelRadius * 0.17f
                         nc.drawText(
                             slice.emoji,
-                            cx + wheelRadius * 0.80f,
+                            cx + wheelRadius * 0.84f,
                             cy + emojiPaint.textSize * 0.35f,
                             emojiPaint
                         )
-                        labelPaint.textSize = wheelRadius * 0.13f
-                        nc.drawText(
-                            slice.shortLabel,
-                            cx + wheelRadius * 0.66f,
-                            cy + labelPaint.textSize * 0.35f,
-                            labelPaint
-                        )
+                        // Label: split into at most 2 short lines, each centred
+                        // on its own radius and shrunk until it fits the wedge
+                        // chord at that radius — so text can never overlap a
+                        // neighbouring slice or get cut off by the hub.
+                        val words = slice.shortLabel.trim()
+                            .split(" ").filter { it.isNotEmpty() }
+                        val lines = when {
+                            words.size <= 1 -> listOf(slice.shortLabel)
+                            else -> {
+                                val mid = (words.size + 1) / 2
+                                listOf(
+                                    words.take(mid).joinToString(" "),
+                                    words.drop(mid).joinToString(" ")
+                                )
+                            }
+                        }
+                        val lineRadius = if (lines.size == 1) {
+                            listOf(0.54f)
+                        } else {
+                            listOf(0.62f, 0.46f)
+                        }
+                        val halfSweepRad = (sweep / 2f) * PI.toFloat() / 180f
+                        lines.forEachIndexed { li, line ->
+                            val r = wheelRadius * lineRadius[li]
+                            // Widest text that fits inside the wedge at this radius.
+                            val maxWidth = 2f * r * tan(halfSweepRad) * 0.88f
+                            var size = wheelRadius * 0.105f
+                            labelPaint.textSize = size
+                            while (size > wheelRadius * 0.045f &&
+                                labelPaint.measureText(line) > maxWidth
+                            ) {
+                                size *= 0.92f
+                                labelPaint.textSize = size
+                            }
+                            nc.drawText(
+                                line,
+                                cx + r,
+                                cy + labelPaint.textSize * 0.35f,
+                                labelPaint
+                            )
+                        }
                     }
                 }
             }
