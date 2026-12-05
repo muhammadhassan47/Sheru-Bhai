@@ -444,6 +444,45 @@ fun TalkingScreen() {
         }
     }
 
+    // The user's own recorded Sheru voice (sheru_bhai_5.mp3): plays when
+    // Sheru is tapped or when he waves. Pure audio — it does not touch
+    // manualTalking, so the Wave action still shows instead of being
+    // overridden by a talking animation.
+    fun playSheruBhai5() {
+        var afd: android.content.res.AssetFileDescriptor? = null
+        try {
+            stopSheruVoice()
+            val resId = R.raw.sheru_bhai_5
+            lastSheruVoiceRes = resId
+            val player = MediaPlayer()
+            afd = context.resources.openRawResourceFd(resId)
+            player.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+            afd.close()
+            afd = null
+            val v = voiceVolume.coerceIn(0f, 1f)
+            player.setOnCompletionListener {
+                try { player.release() } catch (_: Exception) { }
+                if (sheruVoicePlayer === player) {
+                    sheruVoicePlayer = null
+                }
+            }
+            player.setOnErrorListener { _, _, _ ->
+                try { player.release() } catch (_: Exception) { }
+                if (sheruVoicePlayer === player) {
+                    sheruVoicePlayer = null
+                }
+                true
+            }
+            player.prepare()
+            player.setVolume(v, v)
+            player.start()
+            sheruVoicePlayer = player
+        } catch (_: Exception) {
+        } finally {
+            try { afd?.close() } catch (_: Exception) { }
+        }
+    }
+
     DisposableEffect(Unit) {
         onDispose {
             ttsManager.shutdown()
@@ -556,24 +595,24 @@ fun TalkingScreen() {
             Reaction.HEAD -> {
                 status = "$lionName giggles!"
                 soundEffects.playGiggle()
-                say("Hee hee! Careful, beta, don't mess the hair!", pitch = 1.6f)
+                playSheruBhai5()
             }
             Reaction.BELLY -> {
                 status = "$lionName laughs!"
                 soundEffects.playGiggle()
-                say("Ha ha ha! Sheru Bhai is laughing!", pitch = 1.6f)
+                playSheruBhai5()
             }
             Reaction.PAW -> {
                 status = "$lionName gives you a high five!"
                 soundEffects.playPop()
                 actionName = "Wave"
                 actionKey++
-                say("High five, beta! Sheru Bhai likes you!", pitch = 1.5f)
+                playSheruBhai5()
             }
             Reaction.TAIL -> {
                 status = "$lionName swishes his tail!"
                 soundEffects.playPop()
-                say("Oye! My tail is not a toy!", pitch = 1.5f)
+                playSheruBhai5()
             }
             Reaction.GENERIC -> {
                 actionName = "Wave"
@@ -587,7 +626,7 @@ fun TalkingScreen() {
         manualTalking = false
         stopSheruVoice()
         soundEffects.stopDanceSound()
-        soundEffects.playPop()
+        playSheruBhai5()
         actionName = "Wave"
         actionKey++
     }

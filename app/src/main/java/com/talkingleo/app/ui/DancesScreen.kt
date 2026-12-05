@@ -156,6 +156,46 @@ fun DancesScreen(
         }
     }
 
+    // The user's own recorded Sheru voice (sheru_bhai_5.mp3): plays when
+    // the Wave Hello dance is tapped.
+    fun playSheruBhai5() {
+        stopVoice()
+        lastVoiceRes = R.raw.sheru_bhai_5
+        var afd: AssetFileDescriptor? = null
+        try {
+            val player = MediaPlayer()
+            afd = context.resources.openRawResourceFd(R.raw.sheru_bhai_5)
+            player.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+            afd.close()
+            afd = null
+            val v = voiceVolume.coerceIn(0f, 1f)
+            player.setOnCompletionListener {
+                if (voicePlayer === player) {
+                    voicePlayer = null
+                    isVoicePlaying = false
+                }
+                try { player.release() } catch (_: Exception) { }
+            }
+            player.setOnErrorListener { _, _, _ ->
+                if (voicePlayer === player) {
+                    voicePlayer = null
+                    isVoicePlaying = false
+                }
+                try { player.release() } catch (_: Exception) { }
+                true
+            }
+            player.prepare()
+            player.setVolume(v, v)
+            player.start()
+            voicePlayer = player
+            isVoicePlaying = true
+        } catch (_: Exception) {
+            isVoicePlaying = false
+        } finally {
+            try { afd?.close() } catch (_: Exception) { }
+        }
+    }
+
     DisposableEffect(Unit) {
         onDispose {
             stopVoice()
@@ -174,6 +214,9 @@ fun DancesScreen(
             stopVoice()
             if (dance.anim == "Salsa" || dance.anim == "HipHop") {
                 soundEffects.playRandomDanceSound()
+            } else if (dance.anim == "Wave") {
+                // Wave Hello plays the user's own recorded Sheru voice.
+                playSheruBhai5()
             } else {
                 soundEffects.stopDanceSound()
                 soundEffects.playPop()
