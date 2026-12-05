@@ -291,8 +291,10 @@ private fun resolveOpponentAsset(context: Context, file: String): String {
 }
 
 /**
- * Visual overlay for one contestant panel: shows the top bid callout pill and
- * bottom name / bidding pill whenever [isBidding] is true (no outer border).
+ * Visual overlay for one contestant panel: shows the bid callout pill
+ * (top in portrait, above the name plate in landscape so it never covers
+ * the fighter's face) and bottom name / bidding pill whenever [isBidding]
+ * is true (no outer border).
  */
 @Composable
 private fun BidderVisualFrame(
@@ -316,8 +318,11 @@ private fun BidderVisualFrame(
         if (isBidding) {
             Row(
                 modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = if (compact) 4.dp else 12.dp)
+                    .align(if (compact) Alignment.BottomCenter else Alignment.TopCenter)
+                    .padding(
+                        top = if (compact) 0.dp else 12.dp,
+                        bottom = if (compact) 30.dp else 0.dp
+                    )
                     .background(accentColor, RoundedCornerShape(14.dp))
                     .padding(
                         horizontal = if (compact) 8.dp else 10.dp,
@@ -832,11 +837,15 @@ fun BoliScreen(
             }
 
             // "Billion Trillion" bid ticker: current bid in large gold text
-            // during the battle.
+            // during the battle. In landscape it is a small centred chip
+            // instead of a full-width bar, so it never crowds the stage.
             if (phase == "battle" && currentBid.isNotBlank()) {
                 Row(
                     modifier = Modifier
-                        .fillMaxWidth()
+                        .then(
+                            if (isLandscape) Modifier.align(Alignment.CenterHorizontally)
+                            else Modifier.fillMaxWidth()
+                        )
                         .padding(horizontal = 14.dp, vertical = 4.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .background(Color.Black.copy(alpha = 0.62f))
@@ -845,22 +854,25 @@ fun BoliScreen(
                             Color(0xFFFFD54F).copy(alpha = 0.8f),
                             RoundedCornerShape(14.dp)
                         )
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                        .padding(
+                            horizontal = if (isLandscape) 10.dp else 12.dp,
+                            vertical = if (isLandscape) 4.dp else 6.dp
+                        ),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center
                 ) {
                     Text(
                         text = "👑 BILLION TRILLION",
                         color = Color(0xFFFFD54F),
-                        fontSize = 11.sp,
+                        fontSize = if (isLandscape) 10.sp else 11.sp,
                         fontWeight = FontWeight.ExtraBold,
                         maxLines = 1
                     )
-                    Spacer(modifier = Modifier.width(10.dp))
+                    Spacer(modifier = Modifier.width(if (isLandscape) 8.dp else 10.dp))
                     Text(
                         text = currentBid,
                         color = Color(0xFFFFD54F),
-                        fontSize = 20.sp,
+                        fontSize = if (isLandscape) 15.sp else 20.sp,
                         fontWeight = FontWeight.ExtraBold,
                         maxLines = 1
                     )
@@ -1313,12 +1325,15 @@ fun BoliScreen(
                 }
 
                 @Composable
-                fun PauseResumeButton(modifier: Modifier = Modifier) {
+                fun PauseResumeButton(modifier: Modifier = Modifier, compact: Boolean = false) {
                     Button(
                         onClick = { isPaused = !isPaused },
                         modifier = modifier,
                         shape = CircleShape,
-                        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
+                        contentPadding = PaddingValues(
+                            horizontal = if (compact) 16.dp else 24.dp,
+                            vertical = if (compact) 8.dp else 12.dp
+                        ),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (isPaused) Color(0xFF43A047) else Color(0xFFFFD54F),
                             contentColor = if (isPaused) Color.White else Color(0xFF4E342E)
@@ -1327,12 +1342,12 @@ fun BoliScreen(
                         Icon(
                             imageVector = if (isPaused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
                             contentDescription = if (isPaused) "Resume" else "Pause",
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(if (compact) 18.dp else 22.dp)
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(if (compact) 4.dp else 6.dp))
                         Text(
                             text = if (isPaused) "Resume" else "Pause",
-                            fontSize = 14.sp,
+                            fontSize = if (compact) 12.sp else 14.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1
                         )
@@ -1446,13 +1461,13 @@ fun BoliScreen(
                     ) {
                         BattleStage(
                             modifier = Modifier
-                                .weight(1.65f)
+                                .weight(2.0f)
                                 .fillMaxHeight()
                         )
 
                         Column(
                             modifier = Modifier
-                                .weight(0.95f)
+                                .weight(0.6f)
                                 .fillMaxHeight()
                                 .verticalScroll(rememberScrollState())
                                 .padding(end = 12.dp, top = 4.dp, bottom = 10.dp)
@@ -1463,7 +1478,7 @@ fun BoliScreen(
                                     selectedArena.accent.copy(alpha = 0.35f),
                                     RoundedCornerShape(20.dp)
                                 )
-                                .padding(12.dp),
+                                .padding(8.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
@@ -1542,7 +1557,7 @@ fun BoliScreen(
                                     Text("Back to Home", fontWeight = FontWeight.Bold, maxLines = 1)
                                 }
                             } else {
-                                PauseResumeButton()
+                                PauseResumeButton(compact = true)
                             }
                         }
                     }
