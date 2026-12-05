@@ -13,15 +13,9 @@ object CloudinaryConfig {
     val isConfigured: Boolean
         get() = CLOUD_NAME != "YOUR_CLOUD_NAME" && CLOUD_NAME.isNotBlank()
 
-    /** Streaming URL for a video uploaded with this public ID.
-     *  q_auto lets Cloudinary pick the best quality for the viewer. */
+    /** Streaming URL for a video uploaded with this public ID. */
     fun videoUrl(publicId: String): String =
-        "https://res.cloudinary.com/$CLOUD_NAME/video/upload/q_auto/$publicId.mp4"
-
-    /** Light version for slow connections: 480p, low quality — a much
-     *  smaller file, so it keeps playing instead of stalling. */
-    fun videoUrlLow(publicId: String): String =
-        "https://res.cloudinary.com/$CLOUD_NAME/video/upload/w_480,q_auto:low/$publicId.mp4"
+        "https://res.cloudinary.com/$CLOUD_NAME/video/upload/$publicId.mp4"
 }
 
 /** One video in Sheru's feed. Upload the matching video in the Cloudinary

@@ -277,6 +277,11 @@ fun TalkingScreen() {
     var fortuneDraft by remember { mutableStateOf(fortuneText) }
     // Which screen is showing: Home (the lion), Cars, Houses, Dances, Settings.
     var currentTab by remember { mutableStateOf("Home") }
+    // Hardware volume keys unmute the video — MainActivity needs to know
+    // when the Videos tab is showing.
+    LaunchedEffect(currentTab) {
+        VideoVolumeBus.videosTabActive = currentTab == "Videos"
+    }
     var lastNonSettingsTab by remember { mutableStateOf("Home") }
     var galleryBanner by remember { mutableStateOf("") }
     // 3D lion: shows once a sheru.glb file is in app/src/main/assets.

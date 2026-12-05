@@ -2,13 +2,12 @@ package com.talkingleo.app.ui
 
 import android.content.Context
 import android.content.Intent
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -16,10 +15,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -53,9 +52,11 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -115,15 +116,27 @@ private data class FakeComment(
     val username: String,
     val text: String,
     val likes: Long,
+    val replies: List<FakeComment> = emptyList(),
 )
 
 /** Pool of believable Sheru comments — each video gets a seeded pick of 5. */
 private val FakeCommentsPool = listOf(
-    FakeComment("@lionking_fan", "Sheru is the real billionaire 😂", 128400),
+    FakeComment(
+        "@lionking_fan", "Sheru is the real billionaire 😂", 128400,
+        replies = listOf(
+            FakeComment("@sheru_army", "Fr, Tiger could never 😂", 54200),
+            FakeComment("@dancequeen99", "The golden card scene killed me 💀", 31100),
+        )
+    ),
     FakeComment("@sheru_army", "Billion trillion dollars and still humble 👑", 96400),
     FakeComment("@boli_king", "Tiger never stood a chance 🐅", 87200),
     FakeComment("@dancequeen99", "This lion dances better than me 💃", 45100),
-    FakeComment("@mom_of_three", "My kids watch this 10 times a day 🦁", 38900),
+    FakeComment(
+        "@mom_of_three", "My kids watch this 10 times a day 🦁", 38900,
+        replies = listOf(
+            FakeComment("@sheru_squad", "Same 😂 my nephew knows all the dialogues now", 18900),
+        )
+    ),
     FakeComment("@roarfan", "The roar at the end 😭😭", 31200),
     FakeComment("@gamer_ali", "Sheru bhai OP 🔥🔥🔥", 28700),
     FakeComment("@waiting4sheru", "When is the next Boli battle??", 24100),
@@ -133,10 +146,21 @@ private val FakeCommentsPool = listOf(
     FakeComment("@carlover_pk", "The car collection is insane 🏎️", 12900),
     FakeComment("@ahmed_raza_786", "Bhai ne poora America khareed liya 😭😂", 187500),
     FakeComment("@sara_khan22", "The way Sheru walks in with that golden card 👑🔥", 156200),
-    FakeComment("@bilal_malik", "Ambani bhai bhi shocked 😂😂", 142800),
+    FakeComment(
+        "@bilal_malik", "Ambani bhai bhi shocked 😂😂", 142800,
+        replies = listOf(
+            FakeComment("@ahmed_raza_786", "Ambani watching Sheru buy America like 👀", 96400),
+        )
+    ),
     FakeComment("@tooba.fatima", "My little brother thinks Sheru is real 🦁❤️", 98300),
     FakeComment("@usman_gaming", "Tiger vs Sheru part 2 kab aayega??", 76400),
-    FakeComment("@ayesha_m", "@zara_look at this 😂😂 Sheru is unreal", 68900),
+    FakeComment(
+        "@ayesha_m", "@zara_look at this 😂😂 Sheru is unreal", 68900,
+        replies = listOf(
+            FakeComment("@zara_look", "I'M CRYING 😭😭 the lion is richer than us", 42100),
+            FakeComment("@king_ali786", "@ayesha_m @zara_look wait till you see the Boli battle 😂", 19800),
+        )
+    ),
     FakeComment("@king_ali786", "Billion trillion and still no wifi in the mansion 😭", 54300),
     FakeComment("@danish_07", "That black panther shopping scene had me dead 💀", 47800),
     FakeComment("@noor_ul_ain", "Sheru's suit is cleaner than my whole wardrobe 😂", 41200),
@@ -177,9 +201,14 @@ private fun buildVideoList(): List<SheruVideo> {
 }
 
 /** Seeded pick of 8 comments for a video, so the same video always shows
- *  the same comments. */
+ *  the same comments. Two comments that have replies are always included,
+ *  so the reply threads are visible on every video. */
 private fun commentsFor(videoId: Int): List<FakeComment> {
-    return FakeCommentsPool.shuffled(Random(777L + videoId * 131L)).take(8)
+    val withReplies = FakeCommentsPool.filter { it.replies.isNotEmpty() }
+    val guaranteed = withReplies.shuffled(Random(999L + videoId)).take(2)
+    val rest = (FakeCommentsPool - guaranteed.toSet())
+        .shuffled(Random(777L + videoId * 131L)).take(6)
+    return (guaranteed + rest).shuffled(Random(555L + videoId))
 }
 
 /** The user's own comments on a video, stored in SharedPreferences so they
@@ -209,20 +238,6 @@ object UserCommentsRepository {
             .edit().putString("comments_$publicId", arr.toString()).apply()
         return updated
     }
-}
-
-/** True when the connection is slow: mobile/cellular data, or an estimated
- *  downstream bandwidth below ~1.5 Mbps. Unknown bandwidth (0 Kbps) does
- *  not trigger low quality on its own. */
-private fun shouldUseLowQuality(context: Context): Boolean {
-    val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-        ?: return false
-    val network = cm.activeNetwork ?: return false
-    val caps = cm.getNetworkCapabilities(network) ?: return false
-    if (!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) return false
-    val isCellular = caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
-    val downKbps = caps.linkDownstreamBandwidthKbps
-    return isCellular || (downKbps in 1 until 1500)
 }
 
 /** Formats a count the way social apps do: 3.6M, 845K, 12.4K, 987. */
@@ -384,14 +399,9 @@ private fun VideoPage(
     // so swiping stays smooth — only the current page actually plays.
     val player: ExoPlayer? = remember(video.publicId) {
         if (!CloudinaryConfig.isConfigured) null else {
-            // Slow connection (mobile data or < ~1.5 Mbps) → the lighter
-            // 480p low-quality stream so the video keeps playing instead
-            // of stalling; otherwise the normal q_auto stream.
-            val streamUrl = if (shouldUseLowQuality(context)) {
-                CloudinaryConfig.videoUrlLow(video.publicId)
-            } else {
-                CloudinaryConfig.videoUrl(video.publicId)
-            }
+            // Always the normal full-quality stream (the slow-internet
+            // low-quality feature was removed at the user's request).
+            val streamUrl = CloudinaryConfig.videoUrl(video.publicId)
             ExoPlayer.Builder(context).build().apply {
                 setMediaItem(MediaItem.fromUri(streamUrl))
                 repeatMode = Player.REPEAT_MODE_ONE
@@ -423,6 +433,18 @@ private fun VideoPage(
             p.playWhenReady = true
         } else {
             p.playWhenReady = false
+        }
+    }
+
+    // Hardware volume keys unmute the video: MainActivity bumps
+    // VideoVolumeBus.unmuteRequests on a volume up/down press while the
+    // Videos tab is active. Only the current page reacts — neighbour
+    // pages ignore the signal (isCurrent is false for them).
+    val unmuteSignal by VideoVolumeBus.unmuteRequests.collectAsState()
+    LaunchedEffect(unmuteSignal) {
+        if (unmuteSignal > 0 && isCurrent) {
+            muted = false
+            player?.volume = 1f
         }
     }
 
@@ -827,9 +849,10 @@ private fun VideoSeekBar(
 
 /** Comments bottom sheet for a video: the user's own comments on top
  *  (stored in SharedPreferences, newest first, author "@you"), then 8
- *  seeded fake ones below. The user can add their own comment from the
- *  input row pinned at the bottom; the count in the title includes their
- *  added comments. */
+ *  seeded fake ones below. Every comment can be liked and replied to;
+ *  some fake comments already carry seeded reply threads. The user can
+ *  add their own comment from the input row pinned at the bottom; the
+ *  count in the title includes their added comments. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CommentsSheet(
@@ -839,32 +862,82 @@ private fun CommentsSheet(
 ) {
     val context = LocalContext.current
     val keyboardController = LocalSoftwareKeyboardController.current
+    // The sheet opens fully expanded so the input row is never below the
+    // fold (see the keyboard note on the Column below).
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val fakeComments = remember(video.id) { commentsFor(video.id) }
-    var userComments by remember(video.publicId) {
-        mutableStateOf(UserCommentsRepository.load(context, video.publicId))
+
+    // The user's own comments, each with a stable id — a new comment goes
+    // on top, so plain list indices would shift and steal like state.
+    var userCommentItems by remember(video.publicId) {
+        mutableStateOf(
+            UserCommentsRepository.load(context, video.publicId)
+                .mapIndexed { i, text -> "mine_$i" to text }
+        )
     }
+    var userIdCounter by remember { mutableIntStateOf(userCommentItems.size) }
+    var replyIdCounter by remember { mutableIntStateOf(0) }
+    // Like state per comment/reply id, in memory while the sheet is open.
+    val likedComments = remember { mutableStateMapOf<String, Boolean>() }
+    // Replies the user adds, keyed by the parent comment's id.
+    val userReplies = remember { mutableStateMapOf<String, List<DisplayComment>>() }
+    // Which comment currently has its reply box open, if any.
+    var replyingTo by remember { mutableStateOf<String?>(null) }
+    var replyDraft by remember { mutableStateOf("") }
     var draft by remember(video.publicId) { mutableStateOf("") }
-    // The user's comments first (newest on top), then the fake ones.
-    val allComments = userComments.map { FakeComment("@you", it, 0) } + fakeComments
-    val totalCommentCount = video.commentCount + userComments.size
+
+    // Display list: the user's comments first (newest on top), then the
+    // fake ones (two of which carry seeded reply threads).
+    val displayComments = remember(userCommentItems, fakeComments) {
+        val mine = userCommentItems.map { (id, text) ->
+            DisplayComment(id, "@you", text, 0L)
+        }
+        val fakes = fakeComments.mapIndexed { i, c ->
+            DisplayComment("fake_${c.username}_$i", c.username, c.text, c.likes, c.replies)
+        }
+        mine + fakes
+    }
+    val totalCommentCount = video.commentCount + userCommentItems.size
 
     fun sendComment() {
         val text = draft.trim()
         if (text.isBlank()) return
-        userComments = UserCommentsRepository.add(context, video.publicId, text)
+        val id = "mine_new_${userIdCounter++}"
+        userCommentItems = listOf(id to text) + userCommentItems
+        UserCommentsRepository.add(context, video.publicId, text)
         draft = ""
         keyboardController?.hide()
         onCommentAdded(video.publicId)
     }
 
+    fun sendReply(parentId: String) {
+        val text = replyDraft.trim()
+        if (text.isBlank()) return
+        val reply = DisplayComment("reply_${replyIdCounter++}", "@you", text, 0L)
+        userReplies[parentId] = (userReplies[parentId] ?: emptyList()) + reply
+        replyDraft = ""
+        replyingTo = null
+        keyboardController?.hide()
+    }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = sheetState,
         containerColor = Color(0xFF1A1210),
         dragHandle = { BottomSheetDefaults.DragHandle() }
     ) {
+        // KEYBOARD FIX: the old layout had a fixed-height list (420dp) and
+        // the activity had no windowSoftInputMode, so when the keyboard
+        // opened the input row was pushed behind it and imePadding() had
+        // nothing to work with. Now the sheet content is 92% of the screen
+        // tall and the list takes the flexible weight; with adjustResize
+        // on the activity (see AndroidManifest), opening the keyboard
+        // shrinks the content area via imePadding(), the list absorbs the
+        // shrink, and the input row stays pinned just above the keyboard.
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .fillMaxHeight(0.92f)
                 .imePadding()
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 28.dp)
@@ -886,48 +959,32 @@ private fun CommentsSheet(
             )
             Spacer(modifier = Modifier.height(14.dp))
             LazyColumn(
-                modifier = Modifier.heightIn(max = 420.dp),
+                modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                items(allComments) { comment ->
-                    Row(verticalAlignment = Alignment.Top) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .background(Color(0xFFFFD54F), CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = comment.username.drop(1).take(1).uppercase(),
-                                color = Color(0xFF4E342E),
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                maxLines = 1
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = comment.username,
-                                color = Color.White.copy(alpha = 0.65f),
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1
-                            )
-                            Text(
-                                text = comment.text,
-                                color = Color.White,
-                                fontSize = 14.sp
-                            )
-                            Spacer(modifier = Modifier.height(3.dp))
-                            Text(
-                                text = "❤️ ${formatCount(comment.likes)}",
-                                color = Color.White.copy(alpha = 0.55f),
-                                fontSize = 11.sp,
-                                maxLines = 1
-                            )
-                        }
-                    }
+                items(displayComments, key = { it.id }) { comment ->
+                    CommentThread(
+                        comment = comment,
+                        userReplies = userReplies[comment.id] ?: emptyList(),
+                        isLiked = likedComments[comment.id] == true,
+                        onLikeToggle = {
+                            likedComments[comment.id] =
+                                !(likedComments[comment.id] == true)
+                        },
+                        isReplyLiked = { replyId -> likedComments[replyId] == true },
+                        onReplyLikeToggle = { replyId ->
+                            likedComments[replyId] = !(likedComments[replyId] == true)
+                        },
+                        replyBoxOpen = replyingTo == comment.id,
+                        replyDraft = replyDraft,
+                        onReplyDraftChange = { replyDraft = it },
+                        onReplyClick = {
+                            replyingTo =
+                                if (replyingTo == comment.id) null else comment.id
+                            replyDraft = ""
+                        },
+                        onSendReply = { sendReply(comment.id) }
+                    )
                 }
             }
             Spacer(modifier = Modifier.height(10.dp))
@@ -988,6 +1045,190 @@ private fun CommentsSheet(
                         tint = if (draft.isNotBlank()) Color(0xFFFFD54F)
                         else Color.White.copy(alpha = 0.4f),
                         modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** One comment as shown in the sheet — a stable id so likes and replies
+ *  stay attached to the right comment even when a new comment is added
+ *  on top and the list shifts. */
+private data class DisplayComment(
+    val id: String,
+    val username: String,
+    val text: String,
+    val baseLikes: Long,
+    val replies: List<FakeComment> = emptyList(),
+)
+
+/** One comment row: avatar, name, text, a like button (heart + count)
+ *  and — for top-level comments — a Reply button. Replies are rendered
+ *  smaller (isReply) and get a like button only, no nested replies. */
+@Composable
+private fun CommentRow(
+    comment: DisplayComment,
+    isLiked: Boolean,
+    onLikeToggle: () -> Unit,
+    onReplyClick: (() -> Unit)?,
+    isReply: Boolean = false,
+) {
+    Row(verticalAlignment = Alignment.Top) {
+        Box(
+            modifier = Modifier
+                .size(if (isReply) 28.dp else 38.dp)
+                .background(Color(0xFFFFD54F), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = comment.username.drop(1).take(1).uppercase(),
+                color = Color(0xFF4E342E),
+                fontSize = if (isReply) 12.sp else 16.sp,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1
+            )
+        }
+        Spacer(modifier = Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = comment.username,
+                color = Color.White.copy(alpha = 0.65f),
+                fontSize = if (isReply) 11.sp else 12.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1
+            )
+            Text(
+                text = comment.text,
+                color = Color.White,
+                fontSize = if (isReply) 13.sp else 14.sp
+            )
+            Spacer(modifier = Modifier.height(3.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(
+                    onClick = onLikeToggle,
+                    modifier = Modifier.size(26.dp)
+                ) {
+                    Icon(
+                        imageVector = if (isLiked) Icons.Filled.Favorite
+                        else Icons.Filled.FavoriteBorder,
+                        contentDescription = if (isLiked) "Unlike" else "Like",
+                        tint = if (isLiked) Color(0xFFFE2C55)
+                        else Color.White.copy(alpha = 0.55f),
+                        modifier = Modifier.size(15.dp)
+                    )
+                }
+                Text(
+                    text = formatCount(comment.baseLikes + if (isLiked) 1 else 0),
+                    color = Color.White.copy(alpha = 0.55f),
+                    fontSize = 11.sp,
+                    maxLines = 1
+                )
+                if (onReplyClick != null) {
+                    Spacer(modifier = Modifier.width(14.dp))
+                    Text(
+                        text = "Reply",
+                        color = Color.White.copy(alpha = 0.65f),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        modifier = Modifier.clickable { onReplyClick() }
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** A top-level comment with its reply thread underneath: the seeded fake
+ *  replies first, then the user's own replies, all indented, plus the
+ *  reply input box when Reply was tapped on this comment. */
+@Composable
+private fun CommentThread(
+    comment: DisplayComment,
+    userReplies: List<DisplayComment>,
+    isLiked: Boolean,
+    onLikeToggle: () -> Unit,
+    isReplyLiked: (String) -> Boolean,
+    onReplyLikeToggle: (String) -> Unit,
+    replyBoxOpen: Boolean,
+    replyDraft: String,
+    onReplyDraftChange: (String) -> Unit,
+    onReplyClick: () -> Unit,
+    onSendReply: () -> Unit,
+) {
+    Column {
+        CommentRow(
+            comment = comment,
+            isLiked = isLiked,
+            onLikeToggle = onLikeToggle,
+            onReplyClick = onReplyClick,
+        )
+        val allReplies = comment.replies.mapIndexed { i, r ->
+            DisplayComment("seed_${comment.id}_$i", r.username, r.text, r.likes)
+        } + userReplies
+        allReplies.forEach { reply ->
+            Box(
+                modifier = Modifier.padding(start = 48.dp, top = 10.dp)
+            ) {
+                CommentRow(
+                    comment = reply,
+                    isLiked = isReplyLiked(reply.id),
+                    onLikeToggle = { onReplyLikeToggle(reply.id) },
+                    onReplyClick = null,
+                    isReply = true,
+                )
+            }
+        }
+        if (replyBoxOpen) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 48.dp, top = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextField(
+                    value = replyDraft,
+                    onValueChange = onReplyDraftChange,
+                    placeholder = {
+                        Text(
+                            text = "Reply to ${comment.username}…",
+                            color = Color.White.copy(alpha = 0.5f),
+                            fontSize = 13.sp
+                        )
+                    },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                    textStyle = TextStyle(color = Color.White, fontSize = 13.sp),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                    keyboardActions = KeyboardActions(onSend = { onSendReply() }),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Color.White.copy(alpha = 0.08f),
+                        unfocusedContainerColor = Color.White.copy(alpha = 0.08f),
+                        disabledContainerColor = Color.White.copy(alpha = 0.08f),
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                        disabledIndicatorColor = Color.Transparent,
+                        cursorColor = Color(0xFFFFD54F),
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White
+                    )
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                IconButton(
+                    onClick = onSendReply,
+                    enabled = replyDraft.isNotBlank(),
+                    modifier = Modifier
+                        .size(38.dp)
+                        .background(Color.White.copy(alpha = 0.08f), CircleShape)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Send,
+                        contentDescription = "Send reply",
+                        tint = if (replyDraft.isNotBlank()) Color(0xFFFFD54F)
+                        else Color.White.copy(alpha = 0.4f),
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
