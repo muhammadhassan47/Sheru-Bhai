@@ -90,6 +90,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
@@ -264,9 +265,11 @@ private fun formatCount(count: Long): String {
  * full-screen video per page, swipe up/down to the next one, looping
  * forever (the list repeats, so it never ends). Double-tap to like with
  * the big heart pop, like button toggles, comments open a bottom sheet.
- * Videos stream from Cloudinary (ExoPlayer) when CloudinaryConfig has a
- * real cloud name; otherwise the thumbnail shows as a poster, so the
- * feed still looks good before any video is uploaded.
+ * Videos stream from Cloudinary (ExoPlayer, adaptive HLS) when
+ * CloudinaryConfig has a real cloud name; otherwise the thumbnail shows
+ * as a poster, so the feed still looks good before any video is
+ * uploaded. Mute is shared across the whole feed — unmute once and
+ * every video plays with sound.
  */
 @Composable
 fun VideosScreen() {
@@ -281,6 +284,9 @@ fun VideosScreen() {
     )
     // Like state per video id, kept in memory while the screen is open.
     val liked = remember { mutableStateMapOf<Int, Boolean>() }
+    // ONE mute state for the whole feed: unmute once and every video —
+    // the current one and the next ones after swiping — plays with sound.
+    var muted by remember { mutableStateOf(true) }
     val context = LocalContext.current
     var commentsVideo by remember { mutableStateOf<SheruVideo?>(null) }
     // How many comments the user has added per video (loaded from
@@ -311,6 +317,9 @@ fun VideosScreen() {
                 likeCount = video.baseLikes + if (isLiked) 1 else 0,
                 commentCount = video.commentCount +
                         (userCommentCounts[video.publicId] ?: 0),
+                muted = muted,
+                onMuteToggle = { muted = !muted },
+                onUnmute = { muted = false },
                 onLikeToggle = { liked[video.id] = !isLiked },
                 onDoubleTapLike = { if (!isLiked) liked[video.id] = true },
                 onCommentClick = { commentsVideo = video },
@@ -345,10 +354,11 @@ fun VideosScreen() {
 }
 
 /** One full-screen video page in the feed.
- *  Only the current page plays its Cloudinary video (ExoPlayer, looped,
- *  muted by default with a tap-to-unmute button). Every other page — and
- *  any page whose video is missing or fails to load — shows the thumbnail
- *  image instead, so the feed never shows a black screen. */
+ *  Only the current page plays its Cloudinary video (ExoPlayer, adaptive
+ *  HLS, looped). Mute is feed-wide: the [muted] state lives in
+ *  VideosScreen, so unmuting one video unmutes them all. Every other
+ *  page — and any page whose video is missing or fails to load — shows
+ *  the thumbnail image instead, so the feed never shows a black screen. */
 @Composable
 private fun VideoPage(
     video: SheruVideo,
@@ -356,6 +366,9 @@ private fun VideoPage(
     isLiked: Boolean,
     likeCount: Long,
     commentCount: Long,
+    muted: Boolean,
+    onMuteToggle: () -> Unit,
+    onUnmute: () -> Unit,
     onLikeToggle: () -> Unit,
     onDoubleTapLike: () -> Unit,
     onCommentClick: () -> Unit,
@@ -381,10 +394,14 @@ private fun VideoPage(
         }
     }
 
-    // Playback state. hasError resets whenever the page becomes current
-    // again, so a video that failed once is retried on the next visit.
-    var hasError by remember(video.publicId, isCurrent) { mutableStateOf(false) }
-    var muted by remember(video.publicId) { mutableStateOf(true) }
+    // Playback state. hasError and triedMp4Fallback are keyed ONLY on the
+    // publicId (not on isCurrent): the player's error listener is created
+    // once in the remember block below, so it must keep writing to the
+    // SAME state objects for the whole life of the page. Both are reset in
+    // LaunchedEffect(isCurrent) when the page becomes current again, so a
+    // video that failed once is retried from HLS on the next visit.
+    var hasError by remember(video.publicId) { mutableStateOf(false) }
+    var triedMp4Fallback by remember(video.publicId) { mutableStateOf(false) }
     var isPlaying by remember(video.publicId) { mutableStateOf(true) }
     // True while the player is buffering (e.g. slow internet) — shows the
     // loading spinner in the centre until the video actually plays.
@@ -399,36 +416,74 @@ private fun VideoPage(
     // so swiping stays smooth — only the current page actually plays.
     val player: ExoPlayer? = remember(video.publicId) {
         if (!CloudinaryConfig.isConfigured) null else {
-            // Always the normal full-quality stream (the slow-internet
-            // low-quality feature was removed at the user's request).
+            // Adaptive HLS stream (Cloudinary sp_auto): ExoPlayer picks the
+            // rendition that fits the connection and adapts if it slows
+            // down, so playback stops buffering on wifi. A bigger buffer
+            // (30s min / 60s max) keeps these short videos smooth.
             val streamUrl = CloudinaryConfig.videoUrl(video.publicId)
-            ExoPlayer.Builder(context).build().apply {
-                setMediaItem(MediaItem.fromUri(streamUrl))
-                repeatMode = Player.REPEAT_MODE_ONE
-                volume = 0f // muted by default
-                addListener(object : Player.Listener {
-                    override fun onPlayerError(error: PlaybackException) {
-                        hasError = true
-                    }
+            ExoPlayer.Builder(context)
+                .setLoadControl(
+                    DefaultLoadControl.Builder()
+                        .setBufferDurationsMs(
+                            30_000, // minBufferMs
+                            60_000, // maxBufferMs
+                            2_500,  // bufferForPlaybackMs
+                            5_000   // bufferForPlaybackAfterRebufferMs
+                        )
+                        .build()
+                )
+                .build().apply {
+                    setMediaItem(MediaItem.fromUri(streamUrl))
+                    repeatMode = Player.REPEAT_MODE_ONE
+                    volume = if (muted) 0f else 1f
+                    addListener(object : Player.Listener {
+                        override fun onPlayerError(error: PlaybackException) {
+                            // HLS failed: fall back to the plain MP4 once
+                            // for this visit. Only if that fails too do we
+                            // show the thumbnail fallback.
+                            if (!triedMp4Fallback) {
+                                triedMp4Fallback = true
+                                setMediaItem(
+                                    MediaItem.fromUri(
+                                        CloudinaryConfig.videoUrlMp4(video.publicId)
+                                    )
+                                )
+                                prepare()
+                            } else {
+                                hasError = true
+                            }
+                        }
 
-                    override fun onPlaybackStateChanged(playbackState: Int) {
-                        isBuffering = playbackState == Player.STATE_BUFFERING
-                    }
-                })
-                prepare()
-            }
+                        override fun onPlaybackStateChanged(playbackState: Int) {
+                            isBuffering = playbackState == Player.STATE_BUFFERING
+                        }
+                    })
+                    prepare()
+                }
         }
     }
     DisposableEffect(player) {
         onDispose { player?.release() }
     }
+    // Keep every composed page's player volume in sync with the feed-wide
+    // mute state: a neighbour page's player may have been created while
+    // muted, and unmuting from any page (or the volume keys) must reach it.
+    LaunchedEffect(muted) {
+        player?.volume = if (muted) 0f else 1f
+    }
     // Only the current page plays. When a page becomes current it resumes
     // playing (TikTok behaviour); if the player went idle after an error,
-    // prepare it again so a retried video can start.
+    // retry from the start — HLS again, with the MP4 fallback armed —
+    // so a video that failed once can start on the next visit.
     LaunchedEffect(isCurrent) {
         val p = player ?: return@LaunchedEffect
         if (isCurrent) {
-            if (p.playbackState == Player.STATE_IDLE) p.prepare()
+            if (p.playbackState == Player.STATE_IDLE) {
+                triedMp4Fallback = false
+                hasError = false
+                p.setMediaItem(MediaItem.fromUri(CloudinaryConfig.videoUrl(video.publicId)))
+                p.prepare()
+            }
             isPlaying = true
             p.playWhenReady = true
         } else {
@@ -443,7 +498,8 @@ private fun VideoPage(
     val unmuteSignal by VideoVolumeBus.unmuteRequests.collectAsState()
     LaunchedEffect(unmuteSignal) {
         if (unmuteSignal > 0 && isCurrent) {
-            muted = false
+            // Unmutes the whole feed (shared state), not just this page.
+            onUnmute()
             player?.volume = 1f
         }
     }
@@ -578,15 +634,15 @@ private fun VideoPage(
 
         // Top-right: mute/unmute (only while a video is playing). The volume
         // is set IMPERATIVELY on the same stable player instance right inside
-        // the click — never via a LaunchedEffect — so every tap flips both
-        // the state and the player's volume together, and the icon always
-        // matches the actual volume.
+        // the click — never via a LaunchedEffect alone — so every tap flips
+        // both the feed-wide state and the player's volume together, and
+        // the icon always matches the actual volume.
         if (showPlayer) {
             IconButton(
                 onClick = {
                     val p = player ?: return@IconButton
                     val newMuted = !muted
-                    muted = newMuted
+                    onMuteToggle()
                     p.volume = if (newMuted) 0f else 1f
                 },
                 modifier = Modifier

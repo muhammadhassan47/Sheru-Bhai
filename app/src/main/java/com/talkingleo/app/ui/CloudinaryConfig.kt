@@ -13,8 +13,15 @@ object CloudinaryConfig {
     val isConfigured: Boolean
         get() = CLOUD_NAME != "YOUR_CLOUD_NAME" && CLOUD_NAME.isNotBlank()
 
-    /** Streaming URL for a video uploaded with this public ID. */
+    /** Streaming URL for a video uploaded with this public ID.
+     *  Adaptive HLS: Cloudinary serves a master playlist and ExoPlayer
+     *  picks the rendition that fits the connection (720p / 540p / 270p)
+     *  and adapts if it slows down, so playback stops buffering on wifi. */
     fun videoUrl(publicId: String): String =
+        "https://res.cloudinary.com/$CLOUD_NAME/video/upload/sp_auto/$publicId.m3u8"
+
+    /** Plain progressive MP4 URL — fallback if the HLS stream fails. */
+    fun videoUrlMp4(publicId: String): String =
         "https://res.cloudinary.com/$CLOUD_NAME/video/upload/$publicId.mp4"
 }
 
