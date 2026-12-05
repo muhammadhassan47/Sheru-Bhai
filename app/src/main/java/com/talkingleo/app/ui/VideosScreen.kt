@@ -1,6 +1,9 @@
 package com.talkingleo.app.ui
 
+import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -17,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -26,6 +30,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChatBubble
 import androidx.compose.material.icons.filled.Favorite
@@ -33,15 +39,19 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.VolumeOff
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -65,8 +75,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -82,6 +95,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import kotlin.random.Random
+import org.json.JSONArray
 
 /** One video in Sheru's feed. The thumbnail is the poster/fallback —
  *  the real video streams from Cloudinary (see CloudinaryConfig.kt). */
@@ -116,6 +130,30 @@ private val FakeCommentsPool = listOf(
     FakeComment("@hassan_47", "I showed this to my dadi and she laughed 😂", 17400),
     FakeComment("@sheru_squad", "Best lion on the internet, no debate", 15200),
     FakeComment("@carlover_pk", "The car collection is insane 🏎️", 12900),
+    FakeComment("@ahmed_raza_786", "Bhai ne poora America khareed liya 😭😂", 187500),
+    FakeComment("@sara_khan22", "The way Sheru walks in with that golden card 👑🔥", 156200),
+    FakeComment("@bilal_malik", "Ambani bhai bhi shocked 😂😂", 142800),
+    FakeComment("@tooba.fatima", "My little brother thinks Sheru is real 🦁❤️", 98300),
+    FakeComment("@usman_gaming", "Tiger vs Sheru part 2 kab aayega??", 76400),
+    FakeComment("@ayesha_m", "@zara_look at this 😂😂 Sheru is unreal", 68900),
+    FakeComment("@king_ali786", "Billion trillion and still no wifi in the mansion 😭", 54300),
+    FakeComment("@danish_07", "That black panther shopping scene had me dead 💀", 47800),
+    FakeComment("@noor_ul_ain", "Sheru's suit is cleaner than my whole wardrobe 😂", 41200),
+    FakeComment("@imran_khan_fan", "Sheru for PM 😂👑", 35600),
+    FakeComment("@fatima_zahra", "The golden card scene!! I watched it 5 times", 32100),
+    FakeComment("@arslan_chaudhry", "@hamza_bhai bro check this lion 😂", 28900),
+    FakeComment("@maryam_786", "Why is a lion richer than me 😭😭", 25400),
+    FakeComment("@zohaib_ali", "Sheru's dance moves > my whole life 💃🔥", 21800),
+    FakeComment("@hina_khan_01", "The businessmen's faces 😂😂 priceless", 19600),
+    FakeComment("@talha_ahmed", "Bhai this is better than half of YouTube 😂", 17300),
+    FakeComment("@rabia_nawaz", "My kids are now calling our cat Sheru 😂🦁", 14900),
+    FakeComment("@osama_bin_ali", "Sheru bought America but can't buy a haircut 😭", 12600),
+    FakeComment("@sana_javed", "That mansion tour video when?? 😍", 10800),
+    FakeComment("@fahad_ali_99", "Sheru bhai next video mein mujhe bhi le lo 😂", 9400),
+    FakeComment("@mahnoor_k", "The roar gave me goosebumps 🦁🔥", 8200),
+    FakeComment("@abdullah_786", "@bilal_malik bro this is the video I was telling you about", 7100),
+    FakeComment("@iqra_ali", "Sheru's confidence is on another level 👑", 5900),
+    FakeComment("@waleed_khan", "Watching this for the 10th time, still funny 😂", 4800),
 )
 
 /** Videos come from CloudinaryConfig (public IDs, titles, captions,
@@ -137,10 +175,53 @@ private fun buildVideoList(): List<SheruVideo> {
     }
 }
 
-/** Seeded pick of 5 comments for a video, so the same video always shows
+/** Seeded pick of 8 comments for a video, so the same video always shows
  *  the same comments. */
 private fun commentsFor(videoId: Int): List<FakeComment> {
-    return FakeCommentsPool.shuffled(Random(777L + videoId * 131L)).take(5)
+    return FakeCommentsPool.shuffled(Random(777L + videoId * 131L)).take(8)
+}
+
+/** The user's own comments on a video, stored in SharedPreferences so they
+ *  survive app restarts. One JSON array of comment texts per video, keyed
+ *  by the video's publicId (same pattern as CollectionUnlockRepository).
+ *  Newest comment first. */
+object UserCommentsRepository {
+    private const val PREFS = "sheru_video_comments"
+
+    fun load(context: Context, publicId: String): List<String> {
+        val json = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString("comments_$publicId", null) ?: return emptyList()
+        return try {
+            val arr = JSONArray(json)
+            List(arr.length()) { i -> arr.optString(i) }.filter { it.isNotBlank() }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    /** Adds [text] on top (newest first) and returns the updated list. */
+    fun add(context: Context, publicId: String, text: String): List<String> {
+        val updated = listOf(text) + load(context, publicId)
+        val arr = JSONArray()
+        updated.forEach { arr.put(it) }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString("comments_$publicId", arr.toString()).apply()
+        return updated
+    }
+}
+
+/** True when the connection is slow: mobile/cellular data, or an estimated
+ *  downstream bandwidth below ~1.5 Mbps. Unknown bandwidth (0 Kbps) does
+ *  not trigger low quality on its own. */
+private fun shouldUseLowQuality(context: Context): Boolean {
+    val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        ?: return false
+    val network = cm.activeNetwork ?: return false
+    val caps = cm.getNetworkCapabilities(network) ?: return false
+    if (!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) return false
+    val isCellular = caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+    val downKbps = cm.getLinkProperties(network)?.linkDownstreamBandwidthKbps ?: 0
+    return isCellular || (downKbps in 1 until 1500)
 }
 
 /** Formats a count the way social apps do: 3.6M, 845K, 12.4K, 987. */
@@ -186,6 +267,15 @@ fun VideosScreen() {
     val liked = remember { mutableStateMapOf<Int, Boolean>() }
     val context = LocalContext.current
     var commentsVideo by remember { mutableStateOf<SheruVideo?>(null) }
+    // How many comments the user has added per video (loaded from
+    // SharedPreferences once; bumped when they send one in the sheet).
+    val userCommentCounts = remember {
+        mutableStateMapOf<String, Int>().apply {
+            videos.forEach { video ->
+                put(video.publicId, UserCommentsRepository.load(context, video.publicId).size)
+            }
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -203,6 +293,8 @@ fun VideosScreen() {
                 isCurrent = page == pagerState.currentPage,
                 isLiked = isLiked,
                 likeCount = video.baseLikes + if (isLiked) 1 else 0,
+                commentCount = video.commentCount +
+                        (userCommentCounts[video.publicId] ?: 0),
                 onLikeToggle = { liked[video.id] = !isLiked },
                 onDoubleTapLike = { if (!isLiked) liked[video.id] = true },
                 onCommentClick = { commentsVideo = video },
@@ -227,7 +319,10 @@ fun VideosScreen() {
         if (sheetVideo != null) {
             CommentsSheet(
                 video = sheetVideo,
-                onDismiss = { commentsVideo = null }
+                onDismiss = { commentsVideo = null },
+                onCommentAdded = { publicId ->
+                    userCommentCounts[publicId] = (userCommentCounts[publicId] ?: 0) + 1
+                }
             )
         }
     }
@@ -244,6 +339,7 @@ private fun VideoPage(
     isCurrent: Boolean,
     isLiked: Boolean,
     likeCount: Long,
+    commentCount: Long,
     onLikeToggle: () -> Unit,
     onDoubleTapLike: () -> Unit,
     onCommentClick: () -> Unit,
@@ -274,6 +370,9 @@ private fun VideoPage(
     var hasError by remember(video.publicId, isCurrent) { mutableStateOf(false) }
     var muted by remember(video.publicId) { mutableStateOf(true) }
     var isPlaying by remember(video.publicId) { mutableStateOf(true) }
+    // True while the player is buffering (e.g. slow internet) — shows the
+    // loading spinner in the centre until the video actually plays.
+    var isBuffering by remember(video.publicId) { mutableStateOf(true) }
     val showPlayer = isCurrent && CloudinaryConfig.isConfigured && !hasError
 
     // One stable ExoPlayer per page, held at page level (NOT inside the
@@ -284,15 +383,25 @@ private fun VideoPage(
     // so swiping stays smooth — only the current page actually plays.
     val player: ExoPlayer? = remember(video.publicId) {
         if (!CloudinaryConfig.isConfigured) null else {
+            // Slow connection (mobile data or < ~1.5 Mbps) → the lighter
+            // 480p low-quality stream so the video keeps playing instead
+            // of stalling; otherwise the normal q_auto stream.
+            val streamUrl = if (shouldUseLowQuality(context)) {
+                CloudinaryConfig.videoUrlLow(video.publicId)
+            } else {
+                CloudinaryConfig.videoUrl(video.publicId)
+            }
             ExoPlayer.Builder(context).build().apply {
-                setMediaItem(
-                    MediaItem.fromUri(CloudinaryConfig.videoUrl(video.publicId))
-                )
+                setMediaItem(MediaItem.fromUri(streamUrl))
                 repeatMode = Player.REPEAT_MODE_ONE
                 volume = 0f // muted by default
                 addListener(object : Player.Listener {
                     override fun onPlayerError(error: PlaybackException) {
                         hasError = true
+                    }
+
+                    override fun onPlaybackStateChanged(playbackState: Int) {
+                        isBuffering = playbackState == Player.STATE_BUFFERING
                     }
                 })
                 prepare()
@@ -432,6 +541,18 @@ private fun VideoPage(
             )
         }
 
+        // Loading spinner while the video buffers (slow internet) — only
+        // while a real video is playing, never on the thumbnail fallback.
+        if (showPlayer && isBuffering) {
+            CircularProgressIndicator(
+                color = Color(0xFFFFD54F),
+                strokeWidth = 4.dp,
+                modifier = Modifier
+                    .size(48.dp)
+                    .align(Alignment.Center)
+            )
+        }
+
         // Top-right: mute/unmute (only while a video is playing). The volume
         // is set IMPERATIVELY on the same stable player instance right inside
         // the click — never via a LaunchedEffect — so every tap flips both
@@ -561,7 +682,7 @@ private fun VideoPage(
                     )
                 }
                 Text(
-                    text = formatCount(video.commentCount),
+                    text = formatCount(commentCount),
                     color = Color.White,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
@@ -703,14 +824,38 @@ private fun VideoSeekBar(
     }
 }
 
-/** Fake comments bottom sheet for a video. */
+/** Comments bottom sheet for a video: the user's own comments on top
+ *  (stored in SharedPreferences, newest first, author "@you"), then 8
+ *  seeded fake ones below. The user can add their own comment from the
+ *  input row pinned at the bottom; the count in the title includes their
+ *  added comments. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CommentsSheet(
     video: SheruVideo,
     onDismiss: () -> Unit,
+    onCommentAdded: (String) -> Unit,
 ) {
-    val comments = remember(video.id) { commentsFor(video.id) }
+    val context = LocalContext.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val fakeComments = remember(video.id) { commentsFor(video.id) }
+    var userComments by remember(video.publicId) {
+        mutableStateOf(UserCommentsRepository.load(context, video.publicId))
+    }
+    var draft by remember(video.publicId) { mutableStateOf("") }
+    // The user's comments first (newest on top), then the fake ones.
+    val allComments = userComments.map { FakeComment("@you", it, 0) } + fakeComments
+    val totalCommentCount = video.commentCount + userComments.size
+
+    fun sendComment() {
+        val text = draft.trim()
+        if (text.isBlank()) return
+        userComments = UserCommentsRepository.add(context, video.publicId, text)
+        draft = ""
+        keyboardController?.hide()
+        onCommentAdded(video.publicId)
+    }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = Color(0xFF1A1210),
@@ -719,11 +864,12 @@ private fun CommentsSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .imePadding()
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 28.dp)
         ) {
             Text(
-                text = "Comments • ${formatCount(video.commentCount)}",
+                text = "Comments • ${formatCount(totalCommentCount)}",
                 color = Color(0xFFFFD54F),
                 fontSize = 16.sp,
                 fontWeight = FontWeight.ExtraBold,
@@ -742,7 +888,7 @@ private fun CommentsSheet(
                 modifier = Modifier.heightIn(max = 420.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                items(comments) { comment ->
+                items(allComments) { comment ->
                     Row(verticalAlignment = Alignment.Top) {
                         Box(
                             modifier = Modifier
@@ -790,6 +936,60 @@ private fun CommentsSheet(
                 fontSize = 11.sp,
                 maxLines = 1
             )
+            // Input row pinned at the bottom of the sheet: type a comment
+            // and send it — it appears at the top of the list and is saved
+            // on the device, so it is still there after a restart.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextField(
+                    value = draft,
+                    onValueChange = { draft = it },
+                    placeholder = {
+                        Text(
+                            text = "Add a comment…",
+                            color = Color.White.copy(alpha = 0.5f),
+                            fontSize = 14.sp
+                        )
+                    },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                    textStyle = TextStyle(color = Color.White, fontSize = 14.sp),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                    keyboardActions = KeyboardActions(onSend = { sendComment() }),
+                    shape = RoundedCornerShape(24.dp),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Color.White.copy(alpha = 0.08f),
+                        unfocusedContainerColor = Color.White.copy(alpha = 0.08f),
+                        disabledContainerColor = Color.White.copy(alpha = 0.08f),
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                        disabledIndicatorColor = Color.Transparent,
+                        cursorColor = Color(0xFFFFD54F),
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White
+                    )
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                IconButton(
+                    onClick = { sendComment() },
+                    enabled = draft.isNotBlank(),
+                    modifier = Modifier
+                        .size(44.dp)
+                        .background(Color.White.copy(alpha = 0.08f), CircleShape)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Send,
+                        contentDescription = "Send comment",
+                        tint = if (draft.isNotBlank()) Color(0xFFFFD54F)
+                        else Color.White.copy(alpha = 0.4f),
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
         }
     }
 }

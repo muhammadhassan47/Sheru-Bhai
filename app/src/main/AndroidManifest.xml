@@ -4,6 +4,9 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Video streaming (Videos tab, Cloudinary). -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Lets the Videos tab check the connection type/speed so slow
+         internet can stream a lighter video. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <application
         android:allowBackup="true"
