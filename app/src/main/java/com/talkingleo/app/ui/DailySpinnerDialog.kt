@@ -1,6 +1,7 @@
 package com.talkingleo.app.ui
 
 import android.content.Context
+import android.graphics.BitmapFactory
 import android.graphics.Paint
 import android.os.SystemClock
 import androidx.annotation.DrawableRes
@@ -58,7 +59,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.nativeCanvas
@@ -70,6 +73,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -98,6 +103,14 @@ data class SpinnerSlice(
     val wedgeColor: Color,
     val reward: SpinnerReward,
 )
+
+/** The picture a wheel slice can show (bidding items, houses and cars have one). */
+private fun spinnerSliceImageRes(slice: SpinnerSlice): Int? = when (val reward = slice.reward) {
+    is SpinnerReward.BiddingItem -> reward.item.imageRes
+    is SpinnerReward.House -> reward.item.imageRes
+    is SpinnerReward.Car -> reward.item.imageRes
+    else -> null
+}
 
 data class SpinnerOutcome(
     val isTryAgain: Boolean,
@@ -760,19 +773,23 @@ private fun SpinnerWheelCanvas(
         label = "bulb_phase"
     )
 
-    val labelPaint = remember {
-        Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.WHITE
-            // CENTRE-aligned: each line is centred on its own radius so it
-            // can never run into the hub or a neighbouring wedge.
-            textAlign = Paint.Align.CENTER
-            isFakeBoldText = true
-            setShadowLayer(4f, 1.5f, 1.5f, android.graphics.Color.argb(200, 0, 0, 0))
-        }
-    }
     val emojiPaint = remember {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textAlign = Paint.Align.CENTER
+        }
+    }
+
+    // Wheel pictures: decode each slice's image once (bidding items, houses,
+    // cars). Slices without a picture show their emoji instead. No words are
+    // drawn on the wheel at all, so labels can never overlap.
+    val sliceBitmaps = remember(slices) {
+        slices.map { slice ->
+            val res = spinnerSliceImageRes(slice)
+            if (res == null) null else try {
+                BitmapFactory.decodeResource(context.resources, res)?.asImageBitmap()
+            } catch (_: Exception) {
+                null
+            }
         }
     }
     val centerPaint = remember {
@@ -805,7 +822,8 @@ private fun SpinnerWheelCanvas(
                 center = Offset(cx, cy)
             )
 
-            // Rotating pie wedges + text
+            // Rotating pie wedges (picture or emoji only — no words, so
+            // nothing can overlap).
             rotate(degrees = rotationDeg, pivot = Offset(cx, cy)) {
                 slices.forEachIndexed { idx, slice ->
                     val startAngle = idx * sweep
@@ -829,54 +847,27 @@ private fun SpinnerWheelCanvas(
 
                     val midAngle = startAngle + sweep / 2f
                     rotate(degrees = midAngle, pivot = Offset(cx, cy)) {
-                        val nc = drawContext.canvas.nativeCanvas
-                        // Emoji near the outer rim, small enough to stay inside.
-                        emojiPaint.textSize = wheelRadius * 0.17f
-                        nc.drawText(
-                            slice.emoji,
-                            cx + wheelRadius * 0.84f,
-                            cy + emojiPaint.textSize * 0.35f,
-                            emojiPaint
-                        )
-                        // Label: split into at most 2 short lines, each centred
-                        // on its own radius and shrunk until it fits the wedge
-                        // chord at that radius — so text can never overlap a
-                        // neighbouring slice or get cut off by the hub.
-                        val words = slice.shortLabel.trim()
-                            .split(" ").filter { it.isNotEmpty() }
-                        val lines = when {
-                            words.size <= 1 -> listOf(slice.shortLabel)
-                            else -> {
-                                val mid = (words.size + 1) / 2
-                                listOf(
-                                    words.take(mid).joinToString(" "),
-                                    words.drop(mid).joinToString(" ")
-                                )
-                            }
-                        }
-                        val lineRadius = if (lines.size == 1) {
-                            listOf(0.54f)
+                        val bitmap = sliceBitmaps[idx]
+                        if (bitmap != null) {
+                            // The slice's own picture, centred on the wedge.
+                            val imgSize = wheelRadius * 0.52f
+                            drawImage(
+                                image = bitmap,
+                                dstOffset = IntOffset(
+                                    (cx + wheelRadius * 0.62f - imgSize / 2f).toInt(),
+                                    (cy - imgSize / 2f).toInt()
+                                ),
+                                dstSize = IntSize(imgSize.toInt(), imgSize.toInt())
+                            )
                         } else {
-                            listOf(0.62f, 0.46f)
-                        }
-                        val halfSweepRad = (sweep / 2f) * PI.toFloat() / 180f
-                        lines.forEachIndexed { li, line ->
-                            val r = wheelRadius * lineRadius[li]
-                            // Widest text that fits inside the wedge at this radius.
-                            val maxWidth = 2f * r * tan(halfSweepRad) * 0.88f
-                            var size = wheelRadius * 0.105f
-                            labelPaint.textSize = size
-                            while (size > wheelRadius * 0.045f &&
-                                labelPaint.measureText(line) > maxWidth
-                            ) {
-                                size *= 0.92f
-                                labelPaint.textSize = size
-                            }
+                            // No picture: a big emoji icon instead.
+                            val nc = drawContext.canvas.nativeCanvas
+                            emojiPaint.textSize = wheelRadius * 0.24f
                             nc.drawText(
-                                line,
-                                cx + r,
-                                cy + labelPaint.textSize * 0.35f,
-                                labelPaint
+                                slice.emoji,
+                                cx + wheelRadius * 0.62f,
+                                cy + emojiPaint.textSize * 0.35f,
+                                emojiPaint
                             )
                         }
                     }

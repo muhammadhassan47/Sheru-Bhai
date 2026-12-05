@@ -2,6 +2,10 @@ package com.talkingleo.app.ui
 
 import android.content.res.AssetFileDescriptor
 import android.media.MediaPlayer
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,8 +17,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -142,6 +147,7 @@ fun BoliVoicesScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .statusBarsPadding()
                 .padding(horizontal = 14.dp, vertical = 10.dp)
         ) {
             Row(
@@ -192,21 +198,42 @@ fun BoliVoicesScreen(
                 )
                 Spacer(modifier = Modifier.height(6.dp))
             }
+            // Gold divider under the header.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(2.dp)
+                    .padding(horizontal = 4.dp)
+                    .clip(RoundedCornerShape(1.dp))
+                    .background(Color(0xFFFFD54F).copy(alpha = 0.7f))
+            )
+            Spacer(modifier = Modifier.height(8.dp))
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(BoliVoiceCatalog.all, key = { it.id }) { voice ->
-                    BoliVoiceRow(
-                        voice = voice,
-                        isUnlocked = voice.id in unlocked,
-                        isSelected = voice.id in selected,
-                        isPlaying = playingId == voice.id,
-                        onPreview = { previewVoice(voice) },
-                        onToggleSelect = { toggleSelect(voice) }
-                    )
+                itemsIndexed(BoliVoiceCatalog.all, key = { _, voice -> voice.id }) { index, voice ->
+                    // Little staggered entrance: each voice slides in after the one above it.
+                    AnimatedVisibility(
+                        visible = true,
+                        enter = fadeIn(
+                            animationSpec = tween(300, delayMillis = index * 60)
+                        ) + slideInVertically(
+                            initialOffsetY = { it / 3 },
+                            animationSpec = tween(300, delayMillis = index * 60)
+                        )
+                    ) {
+                        BoliVoiceRow(
+                            voice = voice,
+                            isUnlocked = voice.id in unlocked,
+                            isSelected = voice.id in selected,
+                            isPlaying = playingId == voice.id,
+                            onPreview = { previewVoice(voice) },
+                            onToggleSelect = { toggleSelect(voice) }
+                        )
+                    }
                 }
             }
             Spacer(modifier = Modifier.height(8.dp))

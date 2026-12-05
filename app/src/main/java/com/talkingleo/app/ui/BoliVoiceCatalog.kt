@@ -43,9 +43,10 @@ data class BoliVoiceItem(
 
 /**
  * The full Boli voice catalogue: the 5 recorded voices (unlocked) plus 5
- * locked slots for future uploads. To add a new voice, give it a resId and
- * keep it locked — it then becomes winnable from Boli mystery boxes, the
- * Daily Spinner and the Daily Mystery Box.
+ * locked slots for future uploads. A locked voice can be won from Boli
+ * mystery boxes, the Daily Spinner and the Daily Mystery Box even before
+ * its recording exists — it simply starts playing once the recording is
+ * added. To add a new voice, give it a resId and keep it locked.
  */
 object BoliVoiceCatalog {
     val all: List<BoliVoiceItem> = listOf(
@@ -135,10 +136,11 @@ object BoliVoiceRepository {
 
     fun isUnlocked(context: Context, id: String): Boolean = id in unlockedIds(context)
 
-    /** Unlocks a voice that has a recording. Returns true if it was newly unlocked. */
+    /** Unlocks a voice. Returns true if it was newly unlocked. A voice with
+     *  no recording yet can still be unlocked — it simply plays once its
+     *  recording is added. */
     fun unlock(context: Context, id: String): Boolean {
-        val voice = BoliVoiceCatalog.byId(id) ?: return false
-        if (voice.resId == null) return false
+        if (BoliVoiceCatalog.byId(id) == null) return false
         val unlocked = unlockedIds(context).toMutableSet()
         if (!unlocked.add(id)) return false
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -146,10 +148,10 @@ object BoliVoiceRepository {
         return true
     }
 
-    /** Locked voices that have a recording and can be won (empty until a new voice is added). */
+    /** Locked voices that can be won (includes the ones waiting for a recording). */
     fun unlockableLockedVoices(context: Context): List<BoliVoiceItem> {
         val unlocked = unlockedIds(context)
-        return BoliVoiceCatalog.all.filter { it.id !in unlocked && it.resId != null }
+        return BoliVoiceCatalog.all.filter { it.id !in unlocked }
     }
 
     /** Unlocks one random winnable voice, or null when none is available. */
@@ -190,7 +192,9 @@ object BoliVoiceRepository {
 
 /**
  * One voice row: a play button to listen first and a select tick (up to 3)
- * for unlocked voices; a greyed-out lock for voices that are not unlocked yet.
+ * for unlocked voices that have a recording; a greyed-out lock for voices
+ * that are not unlocked yet; and a "recording coming soon" note for voices
+ * that are unlocked but have no recording yet.
  */
 @Composable
 fun BoliVoiceRow(
@@ -202,6 +206,7 @@ fun BoliVoiceRow(
     onToggleSelect: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val hasAudio = voice.resId != null
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -210,12 +215,12 @@ fun BoliVoiceRow(
                 if (isSelected) Color(0xFFFFD54F).copy(alpha = 0.22f)
                 else Color.Black.copy(alpha = 0.45f)
             )
-            .clickable(enabled = isUnlocked) { onToggleSelect() }
+            .clickable(enabled = isUnlocked && hasAudio) { onToggleSelect() }
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        if (isUnlocked) {
+        if (isUnlocked && hasAudio) {
             IconButton(
                 onClick = onPreview,
                 modifier = Modifier.size(36.dp)
@@ -227,6 +232,12 @@ fun BoliVoiceRow(
                     modifier = Modifier.size(22.dp)
                 )
             }
+        } else if (isUnlocked) {
+            Text(
+                text = "🎙️",
+                fontSize = 20.sp,
+                modifier = Modifier.padding(horizontal = 6.dp)
+            )
         } else {
             Icon(
                 imageVector = Icons.Filled.Lock,
@@ -244,14 +255,17 @@ fun BoliVoiceRow(
                 maxLines = 1
             )
             Text(
-                text = if (isUnlocked) voice.description
-                else "🔒 Locked — win it from Boli, spins and mystery boxes!",
+                text = when {
+                    !isUnlocked -> "🔒 Locked — win it from Boli, spins and mystery boxes!"
+                    !hasAudio -> "🎙️ Unlocked! The recording is coming soon."
+                    else -> voice.description
+                },
                 color = Color.White.copy(alpha = 0.75f),
                 fontSize = 11.sp,
                 maxLines = 2
             )
         }
-        if (isUnlocked) {
+        if (isUnlocked && hasAudio) {
             Icon(
                 imageVector = if (isSelected) Icons.Filled.CheckCircle
                 else Icons.Filled.RadioButtonUnchecked,

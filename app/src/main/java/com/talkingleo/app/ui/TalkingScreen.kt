@@ -778,6 +778,19 @@ fun TalkingScreen() {
         currentTab = if (currentTab == "Settings") lastNonSettingsTab else "Home"
     }
 
+    // System back closes an open overlay (Shop, Boli Voices, Trophy Room)
+    // and returns to Home, instead of exiting the app.
+    BackHandler(enabled = showShop || showBoliVoices || showTrophyRoom) {
+        when {
+            showShop -> {
+                showShop = false
+                unlockRefreshKey++
+            }
+            showBoliVoices -> showBoliVoices = false
+            showTrophyRoom -> showTrophyRoom = false
+        }
+    }
+
     val boliOpen by rememberUpdatedState(showBoli)
 
     // Full-screen mansion: the 3D lion fills the whole
@@ -1452,7 +1465,7 @@ fun TalkingScreen() {
                     .align(Alignment.TopEnd)
                     .statusBarsPadding()
                     .displayCutoutPadding()
-                    .padding(top = 104.dp, end = 12.dp),
+                    .padding(top = 120.dp, end = 12.dp),
                 shape = RoundedCornerShape(16.dp),
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                 colors = ButtonDefaults.buttonColors(
@@ -1497,11 +1510,6 @@ fun TalkingScreen() {
     // Shop: full-screen overlay on top of home.
     if (showShop) {
         ShopScreen(
-            coins = coins,
-            onCoinsChange = { newCoins ->
-                coins = newCoins
-                saveCoins()
-            },
             sfxVolume = sfxVolume,
             onBack = {
                 showShop = false

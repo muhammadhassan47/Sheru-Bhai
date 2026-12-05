@@ -1,14 +1,20 @@
 package com.talkingleo.app.ui
 
 import android.content.Context
+import android.content.res.AssetFileDescriptor
+import android.media.MediaPlayer
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateLongAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,7 +22,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -42,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -54,17 +61,18 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.talkingleo.app.R
 import com.talkingleo.app.audio.SoundEffects
+import kotlinx.coroutines.delay
 
-/** One thing Sheru can buy in his shop. Prices are in coins. */
+/** One thing Sheru can buy in his shop. Prices are in coins (Long — the big ones cost trillions). */
 data class ShopItem(
     val id: String,
     val name: String,
-    val price: Int,
+    val price: Long,
     val description: String,
     @DrawableRes val imageRes: Int,
 )
 
-/** Sheru's luxury shop: 20 items, from a 100-coin vault key to a 3,000-coin crown. */
+/** Sheru's luxury shop: 20 everyday luxuries plus the Billionaire Collection — 21 ultra-expensive items. */
 val ShopItems = listOf(
     ShopItem("vault_key", "Magic Vault Key", 100, "The key to Sheru's secret vault.", R.drawable.gi_key),
     ShopItem("champ_medal", "Champion Medal", 300, "For the greatest bidder alive.", R.drawable.trophy_medal),
@@ -86,35 +94,115 @@ val ShopItems = listOf(
     ShopItem("gold_lion", "Golden Lion Statue", 2500, "A golden lion, just like Sheru.", R.drawable.gi_lion),
     ShopItem("jet_model", "Private Jet Model", 2800, "Sheru's 24K jet, in miniature.", R.drawable.gi_jet),
     ShopItem("diamond_crown", "Diamond Crown", 3000, "The crown of the Billion Trillion king.", R.drawable.boli_item_diamond_crown),
+    // Billionaire Collection — the most expensive things in the world.
+    ShopItem("mars", "Planet Mars", 5_000_000_000_000L, "Sheru owns the whole red planet.", R.drawable.arena_mars),
+    ShopItem("pyramids", "Great Pyramids", 2_000_000_000_000L, "The Pyramids of Giza, now Sheru's backyard.", R.drawable.trophy_column),
+    ShopItem("aliens", "Alien Friends", 1_000_000_000_000L, "Real aliens, here to play Boli with Sheru.", R.drawable.gi_dragon),
+    ShopItem("treasure_collection", "Royal Treasure Collection", 900_000_000_000L, "Every treasure in the world, in one chest.", R.drawable.gi_chest),
+    ShopItem("private_island", "Private Island", 800_000_000_000L, "Sheru's own private island paradise.", R.drawable.gi_island),
+    ShopItem("diamond_throne", "Diamond Throne", 500_000_000_000L, "Sit like the Billion Trillion king.", R.drawable.boli_item_diamond_throne),
+    ShopItem("emerald_scepter", "Emerald Scepter", 300_000_000_000L, "A scepter of pure emerald power.", R.drawable.boli_item_emerald_scepter),
+    ShopItem("golden_lion_24k", "24K Golden Lion", 100_000_000_000L, "A life-size lion of solid gold.", R.drawable.boli_item_golden_lion),
+    ShopItem("f35", "F-35 Fighter Jet", 80_000_000_000L, "The fastest jet in the sky, Sheru's ride.", R.drawable.boli_item_golden_jet),
+    ShopItem("private_jet", "Private Jet", 50_000_000_000L, "Sheru's private jet for world tours.", R.drawable.gi_jet),
+    ShopItem("satellite", "Satellite", 25_000_000_000L, "Sheru's own satellite watching over Earth.", R.drawable.gi_rocket),
+    ShopItem("f1_car", "F1 Race Car", 15_000_000_000L, "A championship F1 car for Sheru's garage.", R.drawable.gi_race_car),
+    ShopItem("golden_tank", "Golden Tank", 10_000_000_000L, "A golden tank, because Sheru can.", R.drawable.gi_shield),
+    ShopItem("mansion", "Sheru's Mansion", 5_000_000_000L, "A mansion bigger than a palace.", R.drawable.house_cyber_penthouse),
+    ShopItem("submarine", "Submarine", 3_500_000_000L, "Dive deep in Sheru's futuristic submarine.", R.drawable.arena_futuristic),
+    ShopItem("penthouse", "Richest Penthouse", 2_500_000_000L, "The top floor of the tallest tower.", R.drawable.house_neon_atrium),
+    ShopItem("cruise_ship", "Cruise Ship", 2_000_000_000L, "A floating palace on the sea.", R.drawable.gi_anchor),
+    ShopItem("cliff_house", "Cliff Dome House", 1_500_000_000L, "A glass dome house on the cliff edge.", R.drawable.house_cliff_dome),
+    ShopItem("yacht", "Luxury Yacht", 1_200_000_000L, "A yacht fit for a billionaire lion.", R.drawable.gi_star_swirl),
+    ShopItem("luxury_house", "Luxury House", 500_000_000L, "A luxury house with everything.", R.drawable.house_sky_cinema),
+    ShopItem("bmw_635", "BMW 635", 150_000_000L, "A classic BMW 635, Sheru's favourite coupe.", R.drawable.car_skyline_deck),
 )
 
 /**
  * Shop persistence: how many of each item Sheru owns, which items are liked,
- * and Sheru's net worth. Net worth starts at 1 Trillion and drops by the
- * price of every purchase — against a trillion, each buy moves it only a
- * tiny, tiny amount, exactly as a billionaire's fortune should.
+ * and Sheru's net worth. Net worth starts at 10 Trillion. There is no coins
+ * balance and no "not enough money" — Sheru can always buy; if a purchase
+ * spends the last of it, the fortune refills and DOUBLES 30 seconds later.
  */
 object ShopRepository {
     private const val PREFS = "sheru_shop"
     private const val KEY_NET_WORTH = "net_worth"
+    private const val KEY_NET_WORTH_CAP = "net_worth_cap"
+    private const val KEY_REFILL_AT = "refill_at_millis"
+    private const val KEY_TOTAL_SPENT = "total_spent"
     private const val KEY_LIKED = "liked_ids"
-    const val START_NET_WORTH: Long = 1_000_000_000_000L
+    const val START_NET_WORTH: Long = 10_000_000_000_000L
+    const val REFILL_DELAY_MILLIS: Long = 30_000L
 
-    fun netWorth(context: Context): Long {
+    /** First run of this version: everybody starts fresh at 10 Trillion. */
+    private fun ensureStarted(context: Context) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        if (!prefs.contains(KEY_NET_WORTH)) {
-            prefs.edit().putLong(KEY_NET_WORTH, START_NET_WORTH).apply()
-            return START_NET_WORTH
+        if (!prefs.contains(KEY_NET_WORTH_CAP)) {
+            prefs.edit()
+                .putLong(KEY_NET_WORTH_CAP, START_NET_WORTH)
+                .putLong(KEY_NET_WORTH, START_NET_WORTH)
+                .putLong(KEY_REFILL_AT, 0L)
+                .apply()
         }
-        return prefs.getLong(KEY_NET_WORTH, START_NET_WORTH)
     }
 
-    fun totalSpent(context: Context): Long = START_NET_WORTH - netWorth(context)
+    fun netWorthCap(context: Context): Long {
+        ensureStarted(context)
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getLong(KEY_NET_WORTH_CAP, START_NET_WORTH)
+    }
 
-    fun recordPurchase(context: Context, price: Int) {
+    fun netWorth(context: Context): Long {
+        ensureStarted(context)
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getLong(KEY_NET_WORTH, START_NET_WORTH)
+    }
+
+    fun totalSpent(context: Context): Long {
+        ensureStarted(context)
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getLong(KEY_TOTAL_SPENT, 0L)
+    }
+
+    fun refillAtMillis(context: Context): Long {
+        ensureStarted(context)
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getLong(KEY_REFILL_AT, 0L)
+    }
+
+    /** Buys something: net worth drops by the price (never below 0). Spending
+     *  the last of it starts the 30-second refill that doubles the fortune. */
+    fun recordPurchase(context: Context, price: Long) {
+        ensureStarted(context)
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val current = netWorth(context)
-        prefs.edit().putLong(KEY_NET_WORTH, (current - price).coerceAtLeast(0L)).apply()
+        val after = (current - price).coerceAtLeast(0L)
+        val refillAt = if (after == 0L && refillAtMillis(context) == 0L) {
+            System.currentTimeMillis() + REFILL_DELAY_MILLIS
+        } else {
+            refillAtMillis(context)
+        }
+        prefs.edit()
+            .putLong(KEY_NET_WORTH, after)
+            .putLong(KEY_TOTAL_SPENT, totalSpent(context) + price)
+            .putLong(KEY_REFILL_AT, refillAt)
+            .apply()
+    }
+
+    /** If the 30-second refill is due, doubles the fortune. Returns the new
+     *  (cap, net worth), or null when no refill is due. */
+    fun refillIfDue(context: Context): Pair<Long, Long>? {
+        ensureStarted(context)
+        val refillAt = refillAtMillis(context)
+        if (refillAt == 0L || System.currentTimeMillis() < refillAt) return null
+        val newCap = netWorthCap(context) * 2
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putLong(KEY_NET_WORTH_CAP, newCap)
+            .putLong(KEY_NET_WORTH, newCap)
+            .putLong(KEY_REFILL_AT, 0L)
+            .apply()
+        return newCap to newCap
     }
 
     fun ownedCount(context: Context, id: String): Int =
@@ -147,23 +235,39 @@ object ShopRepository {
 
 private fun formatNumber(value: Long): String = "%,d".format(value)
 
+/** Short price for cards: 5T, 80B, 3.5B, 150M, 500. */
+private fun formatShortPrice(price: Long): String {
+    fun trim(value: Double, suffix: String): String {
+        val whole = value.toLong()
+        return if (value == whole.toDouble()) "$whole$suffix"
+        else "%.1f%s".format(value, suffix)
+    }
+    return when {
+        price >= 1_000_000_000_000L -> trim(price / 1_000_000_000_000.0, "T")
+        price >= 1_000_000_000L -> trim(price / 1_000_000_000.0, "B")
+        price >= 1_000_000L -> trim(price / 1_000_000.0, "M")
+        price >= 1_000L -> trim(price / 1_000.0, "K")
+        else -> price.toString()
+    }
+}
+
 /**
- * Sheru's Shop: 20 luxury items with name, image, price and a short
- * description. Tap an item to view it big, heart it to like it, buy it as
- * many times as you like (each buy plays a coin sound). Sheru's net worth
- * shows at the top with a green bar — every purchase moves it only a very,
- * very tiny amount.
+ * Sheru's Shop: luxury items with name, image, price and a short
+ * description, most expensive first. Tap an item to view it big, heart it
+ * to like it, buy it as many times as you like — every buy plays the
+ * ka-ching sound and the net worth number counts down with an animation.
+ * Sheru never runs out of money: spend it all and the fortune doubles
+ * after 30 seconds.
  */
 @Composable
 fun ShopScreen(
-    coins: Int,
-    onCoinsChange: (Int) -> Unit,
     sfxVolume: Float = 1.0f,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
     val soundEffects = remember { SoundEffects() }
     var netWorth by remember { mutableLongStateOf(ShopRepository.netWorth(context)) }
+    var cap by remember { mutableLongStateOf(ShopRepository.netWorthCap(context)) }
     var totalSpent by remember { mutableLongStateOf(ShopRepository.totalSpent(context)) }
     var liked by remember { mutableStateOf(ShopRepository.likedIds(context)) }
     var ownedMap by remember {
@@ -171,33 +275,115 @@ fun ShopScreen(
     }
     var detailItem by remember { mutableStateOf<ShopItem?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
+    var refillSecondsLeft by remember { mutableStateOf(0) }
+    var kachingPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
+
+    // The net worth number counts down with an animation after every purchase.
+    val animatedNetWorth by animateLongAsState(
+        targetValue = netWorth,
+        animationSpec = tween(700),
+        label = "netWorth"
+    )
+    val animatedBar by animateFloatAsState(
+        targetValue = if (cap > 0) (netWorth.toDouble() / cap).toFloat() else 0f,
+        animationSpec = tween(700),
+        label = "netWorthBar"
+    )
 
     LaunchedEffect(sfxVolume) {
         soundEffects.sfxVolume = sfxVolume
     }
     DisposableEffect(Unit) {
-        onDispose { soundEffects.release() }
+        onDispose {
+            soundEffects.release()
+            try { kachingPlayer?.release() } catch (_: Exception) { }
+            kachingPlayer = null
+        }
+    }
+
+    // Counts down the 30-second fortune refill and doubles it when due.
+    LaunchedEffect(netWorth) {
+        while (true) {
+            val refillAt = ShopRepository.refillAtMillis(context)
+            if (refillAt <= 0L) {
+                refillSecondsLeft = 0
+                break
+            }
+            val remaining = ((refillAt - System.currentTimeMillis()) + 999) / 1000
+            if (remaining <= 0) {
+                val result = ShopRepository.refillIfDue(context)
+                if (result != null) {
+                    cap = result.first
+                    netWorth = result.second
+                    totalSpent = ShopRepository.totalSpent(context)
+                    notice = "💰 Sheru spent it all — fortune doubled to ${formatNumber(result.second)}!"
+                }
+                refillSecondsLeft = 0
+                break
+            }
+            refillSecondsLeft = remaining.toInt()
+            delay(1000)
+        }
+    }
+
+    /** Ka-ching on every purchase: the free CC0 cash-register clip when it is
+     *  in res/raw as purchase_kaching.mp3, otherwise the coin sound. */
+    fun playPurchaseSound() {
+        val resId = context.resources.getIdentifier("purchase_kaching", "raw", context.packageName)
+        if (resId != 0) {
+            var afd: AssetFileDescriptor? = null
+            try {
+                try { kachingPlayer?.release() } catch (_: Exception) { }
+                val player = MediaPlayer()
+                afd = context.resources.openRawResourceFd(resId)
+                player.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+                afd.close()
+                afd = null
+                val v = sfxVolume.coerceIn(0f, 1f)
+                player.setOnCompletionListener {
+                    if (kachingPlayer === player) kachingPlayer = null
+                    try { player.release() } catch (_: Exception) { }
+                }
+                player.setOnErrorListener { _, _, _ ->
+                    if (kachingPlayer === player) kachingPlayer = null
+                    try { player.release() } catch (_: Exception) { }
+                    true
+                }
+                player.prepare()
+                player.setVolume(v, v)
+                player.start()
+                kachingPlayer = player
+                return
+            } catch (_: Exception) {
+                // Falls through to the coin sound below.
+            } finally {
+                try { afd?.close() } catch (_: Exception) { }
+            }
+        }
+        try { soundEffects.playCoin() } catch (_: Exception) { }
     }
 
     fun buy(item: ShopItem) {
-        if (coins < item.price) {
-            notice = "Not enough coins — win Boli to earn more! 🪙"
-            return
-        }
-        onCoinsChange(coins - item.price)
         ShopRepository.recordPurchase(context, item.price)
         ShopRepository.addOwned(context, item.id)
         netWorth = ShopRepository.netWorth(context)
+        cap = ShopRepository.netWorthCap(context)
         totalSpent = ShopRepository.totalSpent(context)
         ownedMap = ownedMap + (item.id to (ownedMap[item.id] ?: 0) + 1)
-        try { soundEffects.playCoin() } catch (_: Exception) { }
-        notice = "Bought ${item.name}! 🛍️"
+        playPurchaseSound()
+        notice = if (netWorth <= 0) {
+            "💸 Sheru spent it all! Fortune doubles in 30s…"
+        } else {
+            "Bought ${item.name}! 🛍️"
+        }
     }
 
     fun toggleLike(item: ShopItem) {
         val nowLiked = ShopRepository.toggleLiked(context, item.id)
         liked = if (nowLiked) liked + item.id else liked - item.id
     }
+
+    val sortedItems = remember { ShopItems.sortedByDescending { it.price } }
 
     Box(
         modifier = Modifier
@@ -207,6 +393,7 @@ fun ShopScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .statusBarsPadding()
                 .padding(horizontal = 12.dp, vertical = 10.dp)
         ) {
             Row(
@@ -228,16 +415,11 @@ fun ShopScreen(
                     fontWeight = FontWeight.ExtraBold,
                     modifier = Modifier.weight(1f)
                 )
-                Text(
-                    text = "🪙 $coins",
-                    color = Color(0xFFFFD54F),
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold
-                )
             }
 
-            // Sheru's net worth card: the number and a green bar that drops
-            // only a very, very tiny amount with every purchase.
+            // Sheru's net worth card: the number counts down with an animation
+            // and the green bar follows it. Spend it all and the fortune
+            // doubles after 30 seconds.
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -252,14 +434,15 @@ fun ShopScreen(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "${formatNumber(netWorth)} coins",
+                    text = "${formatNumber(animatedNetWorth)} coins",
                     color = Color(0xFF81C784),
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.ExtraBold
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 LinearProgressIndicator(
-                    progress = (netWorth.toDouble() / ShopRepository.START_NET_WORTH).toFloat(),
+                    progress = animatedBar,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(8.dp)
@@ -269,7 +452,11 @@ fun ShopScreen(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Total spent: ${formatNumber(totalSpent)} coins — barely a scratch on a trillion!",
+                    text = if (refillSecondsLeft > 0) {
+                        "💸 All spent! Fortune doubles in ${refillSecondsLeft}s…"
+                    } else {
+                        "Total spent: ${formatNumber(totalSpent)} coins — Sheru never runs out!"
+                    },
                     color = Color.White.copy(alpha = 0.7f),
                     fontSize = 11.sp
                 )
@@ -298,28 +485,37 @@ fun ShopScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                items(ShopItems, key = { it.id }) { item ->
+                items(sortedItems, key = { it.id }) { item ->
                     val owned = ownedMap[item.id] ?: 0
                     val isLiked = item.id in liked
                     Column(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(Color.Black.copy(alpha = 0.45f))
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(Color(0xFF3A2A18), Color(0xFF1A1210))
+                                )
+                            )
+                            .border(
+                                1.dp,
+                                Color(0xFFFFD54F).copy(alpha = 0.45f),
+                                RoundedCornerShape(18.dp)
+                            )
                             .clickable { detailItem = item }
-                            .padding(10.dp),
+                            .padding(12.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Image(
                             painter = painterResource(item.imageRes),
                             contentDescription = item.name,
-                            modifier = Modifier.size(72.dp),
+                            modifier = Modifier.size(84.dp),
                             contentScale = ContentScale.Fit
                         )
-                        Spacer(modifier = Modifier.height(6.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = item.name,
                             color = Color.White,
-                            fontSize = 13.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -334,9 +530,9 @@ fun ShopScreen(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "🪙 ${item.price}",
+                            text = "🪙 ${formatShortPrice(item.price)}",
                             color = Color(0xFFFFD54F),
-                            fontSize = 13.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
                         if (owned > 0) {
@@ -423,7 +619,7 @@ fun ShopScreen(
                     modifier = Modifier.padding(vertical = 6.dp)
                 )
                 Text(
-                    text = "🪙 ${viewing.price} coins",
+                    text = "🪙 ${formatNumber(viewing.price)} coins",
                     color = Color(0xFFFFD54F),
                     fontSize = 16.sp,
                     fontWeight = FontWeight.ExtraBold
