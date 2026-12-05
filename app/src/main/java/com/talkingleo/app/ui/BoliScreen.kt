@@ -147,6 +147,13 @@ private val TigerBoliVoices = listOf(
     R.raw.tiger_voice_3,
 )
 
+/** Bear's recorded Boli voice lines — shuffled per battle, like Tiger's. */
+private val BearBoliVoices = listOf(
+    R.raw.bear_boli_orion_1,
+    R.raw.bear_boli_orion_2,
+    R.raw.bear_boli_orion_3,
+)
+
 /** One spoken bid in the battle. */
 private data class BoliTurn(
     val speaker: String, // "sheru" or "opponent"
@@ -475,8 +482,6 @@ fun BoliScreen(
     var battleKey by remember { mutableIntStateOf(0) }
     var showVs by remember { mutableStateOf(false) }
     var currentBid by remember { mutableStateOf("") }
-    var currentLine by remember { mutableStateOf("") }
-    var currentSpeaker by remember { mutableStateOf("") }
     var sheruTalking by remember { mutableStateOf(false) }
     var opponentTalking by remember { mutableStateOf(false) }
     var sheruTalkAnim by remember { mutableStateOf("Talking") }
@@ -515,8 +520,6 @@ fun BoliScreen(
         sheruActionName = ""
         opponentActionName = ""
         currentBid = ""
-        currentLine = ""
-        currentSpeaker = ""
         finalBid = ""
         wonTrophies = emptyList()
         mysteryBoxTapped = false
@@ -604,7 +607,7 @@ fun BoliScreen(
         }
     }
 
-    // Scripted battle with shuffled Sheru & Tiger voice clips, random
+    // Scripted battle with shuffled Sheru, Tiger & Bear voice clips, random
     // Millions/Billions/Trillions bids, soft crowd ambience, and win celebration.
     LaunchedEffect(battleKey) {
         if (battleKey == 0) return@LaunchedEffect
@@ -612,6 +615,7 @@ fun BoliScreen(
         val turns = generateBoliTurns(opponent)
         val shuffledSheruVoices = SheruBoliVoices.shuffled()
         val shuffledTigerVoices = TigerBoliVoices.shuffled()
+        val shuffledBearVoices = BearBoliVoices.shuffled()
 
         suspend fun pauseAwareDelay(ms: Long): Boolean {
             var remaining = ms
@@ -651,8 +655,6 @@ fun BoliScreen(
                 while (isPaused) delay(200)
                 val turn = turns[i]
                 currentBid = turn.bid
-                currentLine = turn.line
-                currentSpeaker = turn.speaker
                 val completed = if (turn.speaker == "sheru") {
                     sheruTalkAnim = sheruTalkAnims[sheruBidIdx % sheruTalkAnims.size]
                     sheruTalking = true
@@ -670,14 +672,26 @@ fun BoliScreen(
                     opponentTalkAnim = opponentTalkAnims[opponentBidIdx % opponentTalkAnims.size]
                     opponentTalking = true
                     sheruTalking = false
-                    val dur = if (opponent.name == "Tiger") {
-                        val voiceRes = shuffledTigerVoices[opponentBidIdx % shuffledTigerVoices.size]
-                        playVoiceClip(voiceRes)
-                    } else {
-                        0L
+                    // Bear uses his own recorded Boli voice clips (shuffled
+                    // per battle, like Tiger) — no robot TTS voice for him.
+                    val dur = when (opponent.name) {
+                        "Tiger" -> {
+                            val voiceRes = shuffledTigerVoices[opponentBidIdx % shuffledTigerVoices.size]
+                            playVoiceClip(voiceRes)
+                        }
+                        "Bear" -> {
+                            val voiceRes = shuffledBearVoices[opponentBidIdx % shuffledBearVoices.size]
+                            playVoiceClip(voiceRes)
+                        }
+                        else -> 0L
                     }
                     if (dur > 0L) {
                         pauseAwareDelay((dur + 450L).coerceAtLeast(1800L))
+                    } else if (opponent.name == "Bear") {
+                        // Bear has no spoken fallback — his recorded clips
+                        // are his only voice. If a clip is missing, stay
+                        // silent for a beat instead of the robot voice.
+                        pauseAwareDelay(2500L)
                     } else {
                         try { tts.speak(turn.line, turn.pitch) } catch (_: Exception) { }
                         val words = turn.line.trim().split("\\s+".toRegex()).size.coerceAtLeast(1)
@@ -694,8 +708,6 @@ fun BoliScreen(
             // Sheru wins: Salsa dance, Sad_Idle for Tiger, money rain + cheering!
             sfx.stopCrowdAmbience()
             phase = "win"
-            currentLine = "${turns.last().bid} dollars! Sheru Bhai wins!"
-            currentSpeaker = "sheru"
             finalBid = turns.last().bid
             sheruActionName = "Salsa"
             sheruActionKey++
@@ -1299,51 +1311,6 @@ fun BoliScreen(
                 }
 
                 @Composable
-                fun SpokenBidBanner(modifier: Modifier = Modifier) {
-                    if (currentLine.isNotBlank()) {
-                        val speakerLabel = if (currentSpeaker == "sheru") {
-                            "SHERU"
-                        } else {
-                            (selectedOpponent?.name ?: "OPPONENT").uppercase()
-                        }
-                        val borderTint = if (currentSpeaker == "sheru") {
-                            Color(0xFFFFD54F)
-                        } else {
-                            Color(0xFFFFB74D)
-                        }
-                        Row(
-                            modifier = modifier
-                                .background(Color.Black.copy(alpha = 0.68f), RoundedCornerShape(16.dp))
-                                .border(1.5.dp, borderTint.copy(alpha = 0.85f), RoundedCornerShape(16.dp))
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .background(borderTint, RoundedCornerShape(10.dp))
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
-                            ) {
-                                Text(
-                                    text = speakerLabel,
-                                    color = Color(0xFF4E342E),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    maxLines = 1
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text(
-                                text = currentLine,
-                                color = Color.White,
-                                fontSize = if (isLandscape) 13.sp else 14.sp,
-                                fontWeight = FontWeight.Medium,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
-                }
-
-                @Composable
                 fun PauseResumeButton(modifier: Modifier = Modifier) {
                     Button(
                         onClick = { isPaused = !isPaused },
@@ -1456,8 +1423,6 @@ fun BoliScreen(
                     phase = "pick"
                     selectedOpponent = null
                     currentBid = ""
-                    currentLine = ""
-                    currentSpeaker = ""
                     sheruActionName = ""
                     opponentActionName = ""
                     finalBid = ""
@@ -1549,8 +1514,6 @@ fun BoliScreen(
                                 }
                             }
 
-                            SpokenBidBanner(modifier = Modifier.fillMaxWidth())
-
                             Spacer(modifier = Modifier.height(8.dp))
 
                             if (phase == "win") {
@@ -1582,17 +1545,11 @@ fun BoliScreen(
                         }
                     }
                 } else {
-                    // Portrait battle + win: prize & characters on top, spoken line & controls below.
+                    // Portrait battle + win: prize & characters on top, controls below.
                     BattleStage(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f)
-                    )
-
-                    SpokenBidBanner(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 6.dp)
                     )
 
                     if (phase == "win") {
