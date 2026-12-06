@@ -38,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -294,6 +295,10 @@ object TrophyRoomRepository {
 @Composable
 fun TrophyRoomScreen(onBack: () -> Unit) {
     val context = LocalContext.current
+    // In landscape the screen is short: 4 columns of trophies and a
+    // compact header, so more of the collection fits on screen.
+    val isLandscape =
+        LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
     val owned = TrophyRoomRepository.ownedIds(context)
     val total = AllTrophies.size
 
@@ -315,7 +320,7 @@ fun TrophyRoomScreen(onBack: () -> Unit) {
                 IconButton(
                     onClick = onBack,
                     modifier = Modifier
-                        .size(44.dp)
+                        .size(if (isLandscape) 36.dp else 44.dp)
                         .background(Color(0xFFFFD54F), CircleShape)
                 ) {
                     Icon(
@@ -329,26 +334,26 @@ fun TrophyRoomScreen(onBack: () -> Unit) {
                 Text(
                     text = "🏆 Trophy Room",
                     color = Color(0xFFFFD54F),
-                    fontSize = 22.sp,
+                    fontSize = if (isLandscape) 18.sp else 22.sp,
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 1
                 )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(if (isLandscape) 8.dp else 12.dp))
 
             Text(
                 text = "${owned.size}/$total trophies",
                 color = Color.White,
-                fontSize = 15.sp,
+                fontSize = if (isLandscape) 13.sp else 15.sp,
                 fontWeight = FontWeight.Bold
             )
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(if (isLandscape) 4.dp else 6.dp))
             // Progress bar (plain Boxes: no version-sensitive API).
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(10.dp)
+                    .height(if (isLandscape) 8.dp else 10.dp)
                     .clip(RoundedCornerShape(5.dp))
                     .background(Color.White.copy(alpha = 0.18f))
             ) {
@@ -366,14 +371,14 @@ fun TrophyRoomScreen(onBack: () -> Unit) {
                     "Win Boli battles to collect them all!"
                 },
                 color = Color.White.copy(alpha = 0.75f),
-                fontSize = 12.sp,
-                modifier = Modifier.padding(top = 6.dp)
+                fontSize = if (isLandscape) 11.sp else 12.sp,
+                modifier = Modifier.padding(top = if (isLandscape) 4.dp else 6.dp)
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(if (isLandscape) 8.dp else 12.dp))
 
             LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
+                columns = GridCells.Fixed(if (isLandscape) 4 else 2),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.weight(1f)

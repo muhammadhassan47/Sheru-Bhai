@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -76,13 +77,17 @@ private fun SettingsCard(
     title: String,
     content: @Composable () -> Unit,
 ) {
+    // Compact in landscape: the screen is short, so tighter cards leave
+    // more room for the settings themselves.
+    val isLandscape =
+        LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
             .background(Color(0xFF1D1D22))
             .border(1.dp, Color(0xFFFFD54F).copy(alpha = 0.25f), RoundedCornerShape(18.dp))
-            .padding(14.dp)
+            .padding(if (isLandscape) 10.dp else 14.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
@@ -95,11 +100,11 @@ private fun SettingsCard(
             Text(
                 text = title,
                 color = Color.White,
-                fontSize = 15.sp,
+                fontSize = if (isLandscape) 14.sp else 15.sp,
                 fontWeight = FontWeight.Bold
             )
         }
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(if (isLandscape) 8.dp else 10.dp))
         content()
     }
 }
@@ -128,6 +133,10 @@ fun SettingsScreen(
     onRandomizeFortuneNow: () -> Unit,
 ) {
     var fortuneDraft by remember(fortuneText) { mutableStateOf(fortuneText) }
+    // Compact in landscape: the screen is short, so smaller thumbnails
+    // and tighter spacing leave more room to scroll.
+    val isLandscape =
+        LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
 
     Box(
         modifier = Modifier.fillMaxSize(),
@@ -138,7 +147,7 @@ fun SettingsScreen(
                 .widthIn(max = 760.dp)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(if (isLandscape) 8.dp else 12.dp)
         ) {
             // 1. Sheru Home Mansion Background Picker
             SettingsCard(
@@ -158,8 +167,8 @@ fun SettingsScreen(
                         val isSelected = option.id == selectedMansionId
                         Box(
                             modifier = Modifier
-                                .width(102.dp)
-                                .height(158.dp)
+                                .width(if (isLandscape) 84.dp else 102.dp)
+                                .height(if (isLandscape) 130.dp else 158.dp)
                                 .clip(RoundedCornerShape(14.dp))
                                 .border(
                                     width = if (isSelected) 2.5.dp else 1.dp,

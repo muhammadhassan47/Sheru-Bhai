@@ -1216,7 +1216,7 @@ fun TalkingScreen() {
                     } else {
                         val galleryItems = if (currentTab == "Cars") SheruCarCollection else SheruHouseCollection
                         LazyVerticalGrid(
-                            columns = GridCells.Fixed(if (isLandscape) 2 else 1),
+                            columns = GridCells.Fixed(if (isLandscape) 3 else 1),
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth(),
@@ -1255,7 +1255,7 @@ fun TalkingScreen() {
                                     Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .aspectRatio(if (isLandscape) 0.68f else 0.62f)
+                                            .aspectRatio(if (isLandscape) 1.0f else 0.62f)
                                             .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
                                     ) {
                                         LuxuryGalleryArtwork(
