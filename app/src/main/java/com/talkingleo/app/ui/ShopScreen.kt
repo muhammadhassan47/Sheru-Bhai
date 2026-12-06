@@ -5,7 +5,6 @@ import android.content.res.AssetFileDescriptor
 import android.media.MediaPlayer
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.animateValueAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -279,12 +278,21 @@ fun ShopScreen(
     var kachingPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
 
     // The net worth number counts down with an animation after every purchase.
-    val animatedNetWorth by animateValueAsState(
-        targetValue = netWorth,
-        typeConverter = Long.VectorConverter,
-        animationSpec = tween(700),
-        label = "netWorth"
-    )
+    // A plain step animation in Longs: Compose has no Long value animation
+    // that keeps 10-trillion values exact, so the number counts down itself.
+    var displayedNetWorth by remember { mutableLongStateOf(netWorth) }
+    LaunchedEffect(netWorth) {
+        val start = displayedNetWorth
+        val end = netWorth
+        if (start != end) {
+            val steps = 24
+            for (i in 1..steps) {
+                displayedNetWorth = start + (end - start) * i / steps
+                delay(700L / steps)
+            }
+            displayedNetWorth = end
+        }
+    }
     val animatedBar by animateFloatAsState(
         targetValue = if (cap > 0) (netWorth.toDouble() / cap).toFloat() else 0f,
         animationSpec = tween(700),
@@ -435,7 +443,7 @@ fun ShopScreen(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "${formatNumber(animatedNetWorth)} coins",
+                    text = "${formatNumber(displayedNetWorth)} coins",
                     color = Color(0xFF81C784),
                     fontSize = 16.sp,
                     fontWeight = FontWeight.ExtraBold,
