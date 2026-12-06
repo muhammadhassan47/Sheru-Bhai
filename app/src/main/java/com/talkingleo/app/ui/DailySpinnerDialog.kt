@@ -765,6 +765,7 @@ private fun SpinnerWheelCanvas(
     rotationDeg: Float,
     wheelSize: Dp,
 ) {
+    val context = LocalContext.current
     val blink = rememberInfiniteTransition(label = "wheel_bulbs")
     val bulbPhase by blink.animateFloat(
         initialValue = 0f,

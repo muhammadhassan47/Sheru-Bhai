@@ -5,7 +5,7 @@ import android.content.res.AssetFileDescriptor
 import android.media.MediaPlayer
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.animateLongAsState
+import androidx.compose.animation.core.animateValueAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -279,8 +279,9 @@ fun ShopScreen(
     var kachingPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
 
     // The net worth number counts down with an animation after every purchase.
-    val animatedNetWorth by animateLongAsState(
+    val animatedNetWorth by animateValueAsState(
         targetValue = netWorth,
+        typeConverter = Long.VectorConverter,
         animationSpec = tween(700),
         label = "netWorth"
     )
