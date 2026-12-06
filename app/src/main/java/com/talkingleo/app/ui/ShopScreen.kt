@@ -123,27 +123,27 @@ private const val SPACE_IMG = "https://res.cloudinary.com/kuahntgq/image/upload/
 /** Sheru's luxury shop: only the 48 photo items (Sea, Cars, Homes, Treasures, Out of This World), all hosted on Cloudinary. */
 val ShopItems = listOf(
     // Sea and Ocean — photos hosted on Cloudinary (folder sheru_shop/sea).
-    ShopItem("sea_mega_yacht", "Mega Yacht with a Helipad", 4_000_000_000L, "A mega yacht with its own helipad.", imageUrl = "${SEA_IMG}sea_mega_yacht.webp", category = "Sea and Ocean"),
+    ShopItem("sea_mega_yacht", "Mega Yacht with a Helipad", 38_000_000_000L, "A mega yacht with its own helipad.", imageUrl = "${SEA_IMG}sea_mega_yacht.webp", category = "Sea and Ocean"),
     ShopItem("sea_cruise_ship_golden", "Private Cruise Ship with a Golden Deck", 12_000_000_000L, "A cruise ship with a golden deck.", imageUrl = "${SEA_IMG}sea_cruise_ship_golden.webp", category = "Sea and Ocean"),
-    ShopItem("sea_submarine", "Glass-Dome Luxury Submarine", 900_000_000L, "A luxury submarine with a glass dome.", imageUrl = "${SEA_IMG}sea_submarine.webp", category = "Sea and Ocean"),
+    ShopItem("sea_submarine", "Glass-Dome Luxury Submarine", 18_000_000_000L, "A luxury submarine with a glass dome.", imageUrl = "${SEA_IMG}sea_submarine.webp", category = "Sea and Ocean"),
     ShopItem("sea_floating_palace", "Floating Palace on the Ocean", 30_000_000_000L, "A floating palace on the open ocean.", imageUrl = "${SEA_IMG}sea_floating_palace.webp", category = "Sea and Ocean"),
-    ShopItem("sea_speedboat", "Speedboat with Gold Engines", 120_000_000L, "A speedboat with gold engines.", imageUrl = "${SEA_IMG}sea_speedboat_gold.webp", category = "Sea and Ocean"),
-    ShopItem("sea_pirate_galleon", "Pirate-Style Golden Galleon Ship", 2_000_000_000L, "A golden pirate galleon, Sheru's flagship.", imageUrl = "${SEA_IMG}sea_pirate_galleon.webp", category = "Sea and Ocean"),
+    ShopItem("sea_speedboat", "Speedboat with Gold Engines", 10_000_000_000L, "A speedboat with gold engines.", imageUrl = "${SEA_IMG}sea_speedboat_gold.webp", category = "Sea and Ocean"),
+    ShopItem("sea_pirate_galleon", "Pirate-Style Golden Galleon Ship", 22_000_000_000L, "A golden pirate galleon, Sheru's flagship.", imageUrl = "${SEA_IMG}sea_pirate_galleon.webp", category = "Sea and Ocean"),
     ShopItem("sea_floating_island", "Private Floating Island Resort", 60_000_000_000L, "Sheru's own floating island resort.", imageUrl = "${SEA_IMG}sea_floating_island.webp", category = "Sea and Ocean"),
-    ShopItem("sea_ice_breaker", "Luxury Ice-Breaker Yacht for the Arctic", 6_000_000_000L, "An ice-breaker yacht for the Arctic.", imageUrl = "${SEA_IMG}sea_ice_breaker.webp", category = "Sea and Ocean"),
-    ShopItem("sea_underwater_hotel", "Underwater Glass Hotel", 8_000_000_000L, "A glass hotel under the sea.", imageUrl = "${SEA_IMG}sea_underwater_hotel.webp", category = "Sea and Ocean"),
+    ShopItem("sea_ice_breaker", "Luxury Ice-Breaker Yacht for the Arctic", 48_000_000_000L, "An ice-breaker yacht for the Arctic.", imageUrl = "${SEA_IMG}sea_ice_breaker.webp", category = "Sea and Ocean"),
+    ShopItem("sea_underwater_hotel", "Underwater Glass Hotel", 58_000_000_000L, "A glass hotel under the sea.", imageUrl = "${SEA_IMG}sea_underwater_hotel.webp", category = "Sea and Ocean"),
     ShopItem("sea_dragon_boat", "Giant Sea-Dragon Boat with a Throne on Deck", 25_000_000_000L, "A giant sea-dragon boat with a throne on deck.", imageUrl = "${SEA_IMG}sea_dragon_boat.webp", category = "Sea and Ocean"),
     // Cars, Jets and Land Vehicles — photos hosted on Cloudinary (folder sheru_shop/cars).
-    ShopItem("cars_golden_747", "Golden Boeing 747 Private Jet", 2_000_000_000L, "A golden Boeing 747, Sheru's private palace in the sky.", imageUrl = "${CARS_IMG}cars_golden_747.webp", category = "Cars, Jets and Land Vehicles"),
-    ShopItem("cars_helicopter", "Luxury Helicopter", 80_000_000L, "A black and gold luxury helicopter for mountain getaways.", imageUrl = "${CARS_IMG}cars_helicopter.webp", category = "Cars, Jets and Land Vehicles"),
-    ShopItem("cars_flying_car", "Flying Car", 25_000_000L, "A flying car that soars over the city.", imageUrl = "${CARS_IMG}cars_flying_car.webp", category = "Cars, Jets and Land Vehicles"),
-    ShopItem("cars_golden_gwagon", "Golden Armored 6x6 G-Wagon", 15_000_000L, "A golden armored 6x6 G-Wagon, built for the desert.", imageUrl = "${CARS_IMG}cars_golden_gwagon.webp", category = "Cars, Jets and Land Vehicles"),
-    ShopItem("cars_pool_limo", "Armored Limo with a Swimming Pool", 40_000_000L, "An armored limo with a swimming pool inside.", imageUrl = "${CARS_IMG}cars_pool_limo.webp", category = "Cars, Jets and Land Vehicles"),
-    ShopItem("cars_diamond_bike", "Diamond Superbike", 30_000_000L, "A superbike covered in diamonds.", imageUrl = "${CARS_IMG}cars_diamond_bike.webp", category = "Cars, Jets and Land Vehicles"),
-    ShopItem("cars_monster_truck", "Golden Monster Truck", 12_000_000L, "A golden monster truck, the Aurum Gladiator.", imageUrl = "${CARS_IMG}cars_monster_truck.webp", category = "Cars, Jets and Land Vehicles"),
-    ShopItem("cars_royal_train", "Royal Luxury Train", 3_000_000_000L, "A royal luxury train with a throne carriage.", imageUrl = "${CARS_IMG}cars_royal_train.webp", category = "Cars, Jets and Land Vehicles"),
-    ShopItem("cars_supersonic_jet", "Supersonic Private Jet", 500_000_000L, "A supersonic private jet, faster than sound.", imageUrl = "${CARS_IMG}cars_supersonic_jet.webp", category = "Cars, Jets and Land Vehicles"),
-    ShopItem("cars_hover_bike", "Futuristic Hover Bike", 8_000_000L, "A futuristic hover bike for the coastal road.", imageUrl = "${CARS_IMG}cars_hover_bike.webp", category = "Cars, Jets and Land Vehicles"),
+    ShopItem("cars_golden_747", "Golden Boeing 747 Private Jet", 200_000_000_000L, "A golden Boeing 747, Sheru's private palace in the sky.", imageUrl = "${CARS_IMG}cars_golden_747.webp", category = "Cars, Jets and Land Vehicles"),
+    ShopItem("cars_helicopter", "Luxury Helicopter", 80_000_000_000L, "A black and gold luxury helicopter for mountain getaways.", imageUrl = "${CARS_IMG}cars_helicopter.webp", category = "Cars, Jets and Land Vehicles"),
+    ShopItem("cars_flying_car", "Flying Car", 25_000_000_000L, "A flying car that soars over the city.", imageUrl = "${CARS_IMG}cars_flying_car.webp", category = "Cars, Jets and Land Vehicles"),
+    ShopItem("cars_golden_gwagon", "Golden Armored 6x6 G-Wagon", 15_000_000_000L, "A golden armored 6x6 G-Wagon, built for the desert.", imageUrl = "${CARS_IMG}cars_golden_gwagon.webp", category = "Cars, Jets and Land Vehicles"),
+    ShopItem("cars_pool_limo", "Armored Limo with a Swimming Pool", 40_000_000_000L, "An armored limo with a swimming pool inside.", imageUrl = "${CARS_IMG}cars_pool_limo.webp", category = "Cars, Jets and Land Vehicles"),
+    ShopItem("cars_diamond_bike", "Diamond Superbike", 30_000_000_000L, "A superbike covered in diamonds.", imageUrl = "${CARS_IMG}cars_diamond_bike.webp", category = "Cars, Jets and Land Vehicles"),
+    ShopItem("cars_monster_truck", "Golden Monster Truck", 12_000_000_000L, "A golden monster truck, the Aurum Gladiator.", imageUrl = "${CARS_IMG}cars_monster_truck.webp", category = "Cars, Jets and Land Vehicles"),
+    ShopItem("cars_royal_train", "Royal Luxury Train", 300_000_000_000L, "A royal luxury train with a throne carriage.", imageUrl = "${CARS_IMG}cars_royal_train.webp", category = "Cars, Jets and Land Vehicles"),
+    ShopItem("cars_supersonic_jet", "Supersonic Private Jet", 120_000_000_000L, "A supersonic private jet, faster than sound.", imageUrl = "${CARS_IMG}cars_supersonic_jet.webp", category = "Cars, Jets and Land Vehicles"),
+    ShopItem("cars_hover_bike", "Futuristic Hover Bike", 10_000_000_000L, "A futuristic hover bike for the coastal road.", imageUrl = "${CARS_IMG}cars_hover_bike.webp", category = "Cars, Jets and Land Vehicles"),
     // Homes and Places — photos hosted on Cloudinary (folder sheru_shop/homes).
     ShopItem("homes_tropical_island", "Private Tropical Island with a Villa", 70_000_000_000L, "A private tropical island with a villa.", imageUrl = "${HOMES_IMG}homes_tropical_island.webp", category = "Homes and Places"),
     ShopItem("homes_mountain_castle", "Castle on a Mountain", 40_000_000_000L, "A castle on top of a mountain.", imageUrl = "${HOMES_IMG}homes_mountain_castle.webp", category = "Homes and Places"),
@@ -158,28 +158,28 @@ val ShopItems = listOf(
     ShopItem("treasures_diamond_crown", "Giant Diamond Crown", 60_000_000_000L, "A giant diamond crown.", imageUrl = "${TREASURES_IMG}treasures_diamond_crown.webp", category = "Treasures and Luxury"),
     ShopItem("treasures_gold_lion", "Gold Lion Statue, 20 Feet Tall", 25_000_000_000L, "A gold lion statue, 20 feet tall.", imageUrl = "${TREASURES_IMG}treasures_gold_lion.webp", category = "Treasures and Luxury"),
     ShopItem("treasures_gold_room", "Room Full of Gold Bars", 100_000_000_000L, "A whole room full of gold bars.", imageUrl = "${TREASURES_IMG}treasures_gold_room.webp", category = "Treasures and Luxury"),
-    ShopItem("treasures_blue_necklace", "Rare Blue Diamond Necklace", 9_000_000_000L, "A rare blue diamond necklace.", imageUrl = "${TREASURES_IMG}treasures_blue_necklace.webp", category = "Treasures and Luxury"),
+    ShopItem("treasures_blue_necklace", "Rare Blue Diamond Necklace", 90_000_000_000L, "A rare blue diamond necklace.", imageUrl = "${TREASURES_IMG}treasures_blue_necklace.webp", category = "Treasures and Luxury"),
     ShopItem("treasures_gold_throne", "Giant Gold Throne", 11_000_000_000L, "A giant gold throne.", imageUrl = "${TREASURES_IMG}treasures_gold_throne.webp", category = "Treasures and Luxury"),
-    ShopItem("treasures_diamond_watch", "Golden Watch with 500 Diamonds", 700_000_000L, "A golden watch with 500 diamonds.", imageUrl = "${TREASURES_IMG}treasures_diamond_watch.webp", category = "Treasures and Luxury"),
-    ShopItem("treasures_pirate_chest", "Chest of Ancient Pirate Treasure", 5_000_000_000L, "A chest of ancient pirate treasure.", imageUrl = "${TREASURES_IMG}treasures_pirate_chest.webp", category = "Treasures and Luxury"),
+    ShopItem("treasures_diamond_watch", "Golden Watch with 500 Diamonds", 10_000_000_000L, "A golden watch with 500 diamonds.", imageUrl = "${TREASURES_IMG}treasures_diamond_watch.webp", category = "Treasures and Luxury"),
+    ShopItem("treasures_pirate_chest", "Chest of Ancient Pirate Treasure", 35_000_000_000L, "A chest of ancient pirate treasure.", imageUrl = "${TREASURES_IMG}treasures_pirate_chest.webp", category = "Treasures and Luxury"),
     ShopItem("treasures_giant_ruby", "Rare Ruby the Size of a Football", 14_000_000_000L, "A rare ruby the size of a football.", imageUrl = "${TREASURES_IMG}treasures_giant_ruby.webp", category = "Treasures and Luxury"),
-    ShopItem("treasures_royal_sword", "Royal Sword with a Jewelled Handle", 2_000_000_000L, "A royal sword with a jewelled handle.", imageUrl = "${TREASURES_IMG}treasures_royal_sword.webp", category = "Treasures and Luxury"),
+    ShopItem("treasures_royal_sword", "Royal Sword with a Jewelled Handle", 20_000_000_000L, "A royal sword with a jewelled handle.", imageUrl = "${TREASURES_IMG}treasures_royal_sword.webp", category = "Treasures and Luxury"),
     // Out of This World — photos hosted on Cloudinary (folder sheru_shop/space).
-    ShopItem("space_rocket", "Private Rocket Ship", 8_000_000_000L, "Sheru's own private rocket ship.", imageUrl = "${SPACE_IMG}space_rocket.webp", category = "Out of This World"),
+    ShopItem("space_rocket", "Private Rocket Ship", 60_000_000_000L, "Sheru's own private rocket ship.", imageUrl = "${SPACE_IMG}space_rocket.webp", category = "Out of This World"),
     ShopItem("space_moon_dome", "Glass Dome House on the Moon", 15_000_000_000L, "A glass dome house on the Moon.", imageUrl = "${SPACE_IMG}space_moon_dome.webp", category = "Out of This World"),
     ShopItem("space_lion_ufo", "Golden Lion UFO", 20_000_000_000L, "A golden UFO with a lion's face.", imageUrl = "${SPACE_IMG}space_lion_ufo.webp", category = "Out of This World"),
-    ShopItem("space_planet", "A Whole Planet with Rings", 8_000_000_000_000L, "A whole planet with golden rings.", imageUrl = "${SPACE_IMG}space_planet.webp", category = "Out of This World"),
+    ShopItem("space_planet", "A Whole Planet with Rings", 5_000_000_000_000L, "A whole planet with golden rings.", imageUrl = "${SPACE_IMG}space_planet.webp", category = "Out of This World"),
     ShopItem("space_time_machine", "Time Machine", 1_000_000_000_000L, "A machine that travels through time.", imageUrl = "${SPACE_IMG}space_time_machine.webp", category = "Out of This World"),
     ShopItem("space_cloud_castle", "Castle in the Clouds", 50_000_000_000L, "A castle floating in the clouds.", imageUrl = "${SPACE_IMG}space_cloud_castle.webp", category = "Out of This World"),
-    ShopItem("space_robot_lion", "Giant Robot Lion", 5_000_000_000L, "A giant robot lion that guards Sheru.", imageUrl = "${SPACE_IMG}space_robot_lion.webp", category = "Out of This World"),
+    ShopItem("space_robot_lion", "Giant Robot Lion", 25_000_000_000L, "A giant robot lion that guards Sheru.", imageUrl = "${SPACE_IMG}space_robot_lion.webp", category = "Out of This World"),
     ShopItem("space_portal", "Magic Teleport Portal", 500_000_000_000L, "A magic portal to anywhere on Earth.", imageUrl = "${SPACE_IMG}space_portal.webp", category = "Out of This World"),
-    ShopItem("space_baby_dragon", "Baby Dragon Pet", 2_000_000_000L, "A cute baby dragon that breathes fire.", imageUrl = "${SPACE_IMG}space_baby_dragon.webp", category = "Out of This World"),
+    ShopItem("space_baby_dragon", "Baby Dragon Pet", 10_000_000_000L, "A cute baby dragon that breathes fire.", imageUrl = "${SPACE_IMG}space_baby_dragon.webp", category = "Out of This World"),
     ShopItem("space_star", "Your Own Star", 3_000_000_000_000L, "A real star in space, named after Sheru.", imageUrl = "${SPACE_IMG}space_star.webp", category = "Out of This World"),
 )
 
 /**
  * Shop persistence: how many of each item Sheru owns, which items are liked,
- * and Sheru's net worth. Net worth starts at 10 Trillion. There is no coins
+ * and Sheru's net worth. Net worth starts at 300 Trillion. There is no coins
  * balance and no "not enough money" — Sheru can always buy; if a purchase
  * spends the last of it, the fortune refills and DOUBLES 30 seconds later.
  */
@@ -190,14 +190,19 @@ object ShopRepository {
     private const val KEY_REFILL_AT = "refill_at_millis"
     private const val KEY_TOTAL_SPENT = "total_spent"
     private const val KEY_LIKED = "liked_ids"
-    const val START_NET_WORTH: Long = 10_000_000_000_000L
+    private const val KEY_START_VERSION = "start_version"
+    /** Bump this to re-seed everybody's fortune once at the new start value. */
+    private const val START_VERSION = 2
+    const val START_NET_WORTH: Long = 300_000_000_000_000L
     const val REFILL_DELAY_MILLIS: Long = 30_000L
 
-    /** First run of this version: everybody starts fresh at 10 Trillion. */
+    /** First run of this version: everybody starts fresh at 300 Trillion.
+     *  Owned items, likes and total spent are kept — only the fortune resets. */
     private fun ensureStarted(context: Context) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        if (!prefs.contains(KEY_NET_WORTH_CAP)) {
+        if (prefs.getInt(KEY_START_VERSION, 0) != START_VERSION) {
             prefs.edit()
+                .putInt(KEY_START_VERSION, START_VERSION)
                 .putLong(KEY_NET_WORTH_CAP, START_NET_WORTH)
                 .putLong(KEY_NET_WORTH, START_NET_WORTH)
                 .putLong(KEY_REFILL_AT, 0L)

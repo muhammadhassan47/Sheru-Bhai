@@ -214,31 +214,31 @@ val SheruCarCollection = listOf(
     LuxuryGalleryItem(
         title = "Golden Boeing 747 Private Jet",
         subtitle = "Sheru's golden palace in the sky.",
-        priceTag = "$2 Billion",
+        priceTag = "$200 Billion",
         imageUrl = "${GALLERY_CARS_IMG}cars_golden_747.webp",
     ),
     LuxuryGalleryItem(
         title = "Royal Luxury Train",
         subtitle = "A royal train with a throne carriage.",
-        priceTag = "$3 Billion",
+        priceTag = "$300 Billion",
         imageUrl = "${GALLERY_CARS_IMG}cars_royal_train.webp",
     ),
     LuxuryGalleryItem(
         title = "Flying Car",
         subtitle = "Why drive when you can fly?",
-        priceTag = "$25 Million",
+        priceTag = "$25 Billion",
         imageUrl = "${GALLERY_CARS_IMG}cars_flying_car.webp",
     ),
     LuxuryGalleryItem(
         title = "Golden Armored 6x6 G-Wagon",
         subtitle = "Golden armor for the desert dunes.",
-        priceTag = "$15 Million",
+        priceTag = "$15 Billion",
         imageUrl = "${GALLERY_CARS_IMG}cars_golden_gwagon.webp",
     ),
     LuxuryGalleryItem(
         title = "Diamond Superbike",
         subtitle = "Covered in diamonds, faster than light.",
-        priceTag = "$30 Million",
+        priceTag = "$30 Billion",
         imageUrl = "${GALLERY_CARS_IMG}cars_diamond_bike.webp",
     ),
 )
