@@ -18,11 +18,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.talkingleo.app.R
 
 /** Reward unlocked from the post-match Mystery Box. */
@@ -34,8 +36,10 @@ sealed interface MysteryUnlockReward {
 
 /**
  * Which cars, houses, and bidding items are unlocked.
- * - Cars: ONLY the first car is visible initially; remaining cars unlock via Boli / Daily Spinner.
- * - Houses: ONLY the first house (Sheru Mansion) is visible initially; remaining houses unlock via Boli / Daily Spinner.
+ * - Cars: ONLY the first car is visible initially; remaining cars unlock via Boli wins,
+ *   the Daily Spinner, the Boli win mystery box, or the Daily Mystery Box.
+ * - Houses: ONLY the first house (Sheru Mansion) is visible initially; remaining houses
+ *   unlock via the same sources.
  * - Bidding items: the 3 starter items are open; the 4 high-rich items unlock via Boli / Daily Spinner.
  * Preserves legacy [KEY_UNLOCK_COUNT] alongside per-category sets so existing progress stays intact.
  */
@@ -163,7 +167,9 @@ data class LuxuryGalleryItem(
     val title: String,
     val subtitle: String,
     val priceTag: String,
-    @DrawableRes val imageRes: Int,
+    @DrawableRes val imageRes: Int? = null,
+    /** Cloudinary photo URL (same images as the Shop); shown instead of [imageRes] when set. */
+    val imageUrl: String? = null,
 )
 
 data class HomeMansionOption(
@@ -179,6 +185,10 @@ val HomeMansionBackgrounds = listOf(
     HomeMansionOption("double_staircase", "Grand Double Staircase", R.drawable.mansion_double_staircase),
     HomeMansionOption("futuristic_atrium", "Futuristic Atrium", R.drawable.mansion_futuristic_atrium),
 )
+
+/** Cloudinary photos shared with the Shop (same folders/ids as ShopScreen.kt). */
+private const val GALLERY_CARS_IMG = "https://res.cloudinary.com/kuahntgq/image/upload/w_800/sheru_shop/cars/"
+private const val GALLERY_HOMES_IMG = "https://res.cloudinary.com/kuahntgq/image/upload/w_800/sheru_shop/homes/"
 
 val SheruCarCollection = listOf(
     LuxuryGalleryItem(
@@ -198,6 +208,38 @@ val SheruCarCollection = listOf(
         subtitle = "Parked right beside my indoor waterfall foyer!",
         priceTag = "$850 Billion",
         imageRes = R.drawable.car_skyline_deck,
+    ),
+    // Shop cars (photos hosted on Cloudinary) — locked, unlockable from
+    // Boli wins, the Daily Spinner, the Boli win mystery box, and the Daily Mystery Box.
+    LuxuryGalleryItem(
+        title = "Golden Boeing 747 Private Jet",
+        subtitle = "Sheru's golden palace in the sky.",
+        priceTag = "$2 Billion",
+        imageUrl = "${GALLERY_CARS_IMG}cars_golden_747.webp",
+    ),
+    LuxuryGalleryItem(
+        title = "Royal Luxury Train",
+        subtitle = "A royal train with a throne carriage.",
+        priceTag = "$3 Billion",
+        imageUrl = "${GALLERY_CARS_IMG}cars_royal_train.webp",
+    ),
+    LuxuryGalleryItem(
+        title = "Flying Car",
+        subtitle = "Why drive when you can fly?",
+        priceTag = "$25 Million",
+        imageUrl = "${GALLERY_CARS_IMG}cars_flying_car.webp",
+    ),
+    LuxuryGalleryItem(
+        title = "Golden Armored 6x6 G-Wagon",
+        subtitle = "Golden armor for the desert dunes.",
+        priceTag = "$15 Million",
+        imageUrl = "${GALLERY_CARS_IMG}cars_golden_gwagon.webp",
+    ),
+    LuxuryGalleryItem(
+        title = "Diamond Superbike",
+        subtitle = "Covered in diamonds, faster than light.",
+        priceTag = "$30 Million",
+        imageUrl = "${GALLERY_CARS_IMG}cars_diamond_bike.webp",
     ),
 )
 
@@ -225,6 +267,38 @@ val SheruHouseCollection = listOf(
         subtitle = "Golden spiral stairs overlooking the entire future city!",
         priceTag = "$9 Trillion",
         imageRes = R.drawable.house_cyber_penthouse,
+    ),
+    // Shop homes (photos hosted on Cloudinary) — locked, unlockable from
+    // Boli wins, the Daily Spinner, the Boli win mystery box, and the Daily Mystery Box.
+    LuxuryGalleryItem(
+        title = "Skyscraper Tower Named After Sheru",
+        subtitle = "A whole skyscraper with Sheru's name on it.",
+        priceTag = "$200 Billion",
+        imageUrl = "${GALLERY_HOMES_IMG}homes_sheru_tower.webp",
+    ),
+    LuxuryGalleryItem(
+        title = "Giant Theme Park Called Sheru World",
+        subtitle = "Sheru's own giant theme park.",
+        priceTag = "$300 Billion",
+        imageUrl = "${GALLERY_HOMES_IMG}homes_sheru_world.webp",
+    ),
+    LuxuryGalleryItem(
+        title = "Sky Mansion Above the Clouds",
+        subtitle = "A mansion floating above the clouds.",
+        priceTag = "$90 Billion",
+        imageUrl = "${GALLERY_HOMES_IMG}homes_sky_mansion.webp",
+    ),
+    LuxuryGalleryItem(
+        title = "Private Tropical Island with a Villa",
+        subtitle = "A private island with a villa and a yacht.",
+        priceTag = "$70 Billion",
+        imageUrl = "${GALLERY_HOMES_IMG}homes_tropical_island.webp",
+    ),
+    LuxuryGalleryItem(
+        title = "Snow Castle with a Heated Gold Pool",
+        subtitle = "A snow castle with a heated gold pool.",
+        priceTag = "$22 Billion",
+        imageUrl = "${GALLERY_HOMES_IMG}homes_snow_castle.webp",
     ),
 )
 
@@ -369,6 +443,8 @@ fun DanceInteriorBackground(modifier: Modifier = Modifier) {
 
 /**
  * Renders a luxury car or house photo overlaid with its billionaire price tag.
+ * Cloudinary photos ([LuxuryGalleryItem.imageUrl]) load via Coil; older items
+ * use their local drawable ([LuxuryGalleryItem.imageRes]).
  */
 @Composable
 fun LuxuryGalleryArtwork(
@@ -376,12 +452,27 @@ fun LuxuryGalleryArtwork(
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier) {
-        Image(
-            painter = painterResource(item.imageRes),
-            contentDescription = item.title,
-            modifier = Modifier.fillMaxSize(),
-            contentScale = ContentScale.Crop
-        )
+        when {
+            item.imageUrl != null -> AsyncImage(
+                model = item.imageUrl,
+                contentDescription = item.title,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+                placeholder = ColorPainter(Color(0xFF2A1F14)),
+                error = ColorPainter(Color(0xFF2A1F14)),
+            )
+            item.imageRes != null -> Image(
+                painter = painterResource(item.imageRes),
+                contentDescription = item.title,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+            else -> Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0xFF2A1F14))
+            )
+        }
 
         Box(
             modifier = Modifier

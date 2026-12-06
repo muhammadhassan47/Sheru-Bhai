@@ -95,6 +95,7 @@ import com.talkingleo.app.R
 import com.talkingleo.app.audio.SoundEffects
 import com.talkingleo.app.audio.TtsManager
 import com.talkingleo.app.lion.Sheru3DView
+import coil.compose.AsyncImage
 import java.io.File
 import java.io.FileOutputStream
 import kotlinx.coroutines.Dispatchers
@@ -182,6 +183,8 @@ private data class MysteryPrize(
     val title: String,
     val subtitle: String,
     @androidx.annotation.DrawableRes val imageRes: Int? = null,
+    /** Cloudinary photo URL (gallery cars/houses); shown instead of [imageRes] when set. */
+    val imageUrl: String? = null,
     val emoji: String = "🎁",
     val accentColor: Color = Color(0xFFFFD54F),
 )
@@ -642,6 +645,7 @@ fun BoliScreen(
                 title = reward.item.title,
                 subtitle = "${reward.item.priceTag} • Added to Sheru's Garage!",
                 imageRes = reward.item.imageRes,
+                imageUrl = reward.item.imageUrl,
                 accentColor = Color(0xFFFFD54F),
             )
             is MysteryUnlockReward.House -> MysteryPrize(
@@ -649,6 +653,7 @@ fun BoliScreen(
                 title = reward.item.title,
                 subtitle = "${reward.item.priceTag} • Added to Sheru's Mansions!",
                 imageRes = reward.item.imageRes,
+                imageUrl = reward.item.imageUrl,
                 accentColor = Color(0xFF80DEEA),
             )
             is MysteryUnlockReward.BiddingItem -> {
@@ -2140,7 +2145,17 @@ private fun MysteryBoxPanel(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    if (prize.imageRes != null) {
+                    if (prize.imageUrl != null) {
+                        AsyncImage(
+                            model = prize.imageUrl,
+                            contentDescription = prize.title,
+                            modifier = Modifier
+                                .size(if (isLandscape) 60.dp else 72.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color.Black.copy(alpha = 0.35f)),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else if (prize.imageRes != null) {
                         Image(
                             painter = painterResource(prize.imageRes),
                             contentDescription = prize.title,

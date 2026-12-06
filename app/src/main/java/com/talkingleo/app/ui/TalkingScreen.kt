@@ -1225,7 +1225,7 @@ fun TalkingScreen() {
                         ) {
                             itemsIndexed(galleryItems) { index, item ->
                                 // Only the first car / first house (Sheru Mansion) is open.
-                                // The rest stay locked until a Boli win or Daily Spin unlocks them.
+                                // The rest stay locked until a Boli win, Daily Spin, or Daily Mystery Box unlocks them.
                                 val isUnlocked = remember(currentTab, index, unlockRefreshKey) {
                                     if (currentTab == "Cars") {
                                         CollectionUnlockRepository.isCarUnlocked(context, index)

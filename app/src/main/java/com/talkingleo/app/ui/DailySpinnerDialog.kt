@@ -79,6 +79,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import coil.compose.AsyncImage
 import java.time.LocalDate
 import kotlin.math.PI
 import kotlin.math.cos
@@ -119,6 +120,8 @@ data class SpinnerOutcome(
     val subtitle: String,
     val emoji: String = "🎁",
     @DrawableRes val imageRes: Int? = null,
+    /** Cloudinary photo URL (gallery cars/houses); shown instead of [imageRes] when set. */
+    val imageUrl: String? = null,
     val accent: Color = Color(0xFFFFD54F),
 )
 
@@ -319,6 +322,7 @@ object DailySpinnerRepository {
                         title = reward.item.title,
                         subtitle = "${reward.item.priceTag} • Added to Sheru's Mansions!",
                         imageRes = reward.item.imageRes,
+                        imageUrl = reward.item.imageUrl,
                         accent = Color(0xFF80DEEA),
                     )
                 } else {
@@ -329,6 +333,7 @@ object DailySpinnerRepository {
                         title = reward.item.title,
                         subtitle = "Already unlocked • +500 Coins added!",
                         imageRes = reward.item.imageRes,
+                        imageUrl = reward.item.imageUrl,
                         accent = Color(0xFFFFD54F),
                     )
                 }
@@ -344,6 +349,7 @@ object DailySpinnerRepository {
                         title = reward.item.title,
                         subtitle = "${reward.item.priceTag} • Added to Sheru's Garage!",
                         imageRes = reward.item.imageRes,
+                        imageUrl = reward.item.imageUrl,
                         accent = Color(0xFFFFD54F),
                     )
                 } else {
@@ -354,6 +360,7 @@ object DailySpinnerRepository {
                         title = reward.item.title,
                         subtitle = "Already unlocked • +500 Coins added!",
                         imageRes = reward.item.imageRes,
+                        imageUrl = reward.item.imageUrl,
                         accent = Color(0xFFFFD54F),
                     )
                 }
@@ -611,7 +618,16 @@ fun DailySpinnerDialog(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
-                                        if (currentOutcome.imageRes != null) {
+                                        if (currentOutcome.imageUrl != null) {
+                                            AsyncImage(
+                                                model = currentOutcome.imageUrl,
+                                                contentDescription = currentOutcome.title,
+                                                modifier = Modifier
+                                                    .size(64.dp)
+                                                    .clip(RoundedCornerShape(12.dp)),
+                                                contentScale = ContentScale.Crop
+                                            )
+                                        } else if (currentOutcome.imageRes != null) {
                                             Image(
                                                 painter = painterResource(currentOutcome.imageRes),
                                                 contentDescription = currentOutcome.title,
