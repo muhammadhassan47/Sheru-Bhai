@@ -935,6 +935,9 @@ fun TalkingScreen() {
         if (!showBoli) {
         if (isLandscape) {
             // Responsive landscape Home: action panel on the right, compact bottom nav centered.
+            val ownedTrophyCount = remember(unlockRefreshKey) {
+                TrophyRoomRepository.ownedCount(context)
+            }
             Column(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
@@ -946,6 +949,46 @@ fun TalkingScreen() {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                // Trophy Room and Shop share the top row in landscape:
+                // the old floating pills sat on top of the Wave/Talk row
+                // on the short landscape screen.
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Button(
+                        onClick = { showTrophyRoom = true },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(16.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color.Black.copy(alpha = 0.56f),
+                            contentColor = Color.White
+                        ),
+                        border = BorderStroke(1.dp, Color(0xFFFFD54F).copy(alpha = 0.5f))
+                    ) {
+                        Text(
+                            text = "🏆 Trophy Room ($ownedTrophyCount/${AllTrophies.size})",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Button(
+                        onClick = { showShop = true },
+                        shape = RoundedCornerShape(16.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFFFFD54F),
+                            contentColor = Color(0xFF4E342E)
+                        ),
+                        border = BorderStroke(1.dp, Color.White)
+                    ) {
+                        Text("🛍️ Shop", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    }
+                }
+
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -1009,23 +1052,6 @@ fun TalkingScreen() {
                     )
                 ) {
                     Text("Play Boli Game", fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                }
-
-                // Shop lives in this panel in landscape: the floating
-                // top-right Shop pill used to land on top of the Talk
-                // button on the short landscape screen.
-                Button(
-                    onClick = { showShop = true },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(22.dp),
-                    contentPadding = PaddingValues(vertical = 8.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFFFFD54F),
-                        contentColor = Color(0xFF4E342E)
-                    ),
-                    border = BorderStroke(1.dp, Color.White)
-                ) {
-                    Text("🛍️ Shop", fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
             }
 
@@ -1446,7 +1472,9 @@ fun TalkingScreen() {
         }
 
         // Trophy Room button on Home, under the top-right fortune pill.
-        if (currentTab == "Home" && !showTrophyRoom && !showShop && !showBoliVoices) {
+        // Portrait only — in landscape it shares the top row of the
+        // right-side action panel instead, so it can't cover Wave/Talk.
+        if (currentTab == "Home" && !showTrophyRoom && !showShop && !showBoliVoices && !isLandscape) {
             val ownedTrophyCount = remember(unlockRefreshKey) {
                 TrophyRoomRepository.ownedCount(context)
             }
