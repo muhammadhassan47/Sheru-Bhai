@@ -1010,6 +1010,23 @@ fun TalkingScreen() {
                 ) {
                     Text("Play Boli Game", fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
+
+                // Shop lives in this panel in landscape: the floating
+                // top-right Shop pill used to land on top of the Talk
+                // button on the short landscape screen.
+                Button(
+                    onClick = { showShop = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(22.dp),
+                    contentPadding = PaddingValues(vertical = 8.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFFFD54F),
+                        contentColor = Color.White
+                    ),
+                    border = BorderStroke(1.dp, Color.White)
+                ) {
+                    Text("🛍️ Shop", fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                }
             }
 
             SheruBottomNav(
@@ -1458,7 +1475,9 @@ fun TalkingScreen() {
         }
 
         // Shop button on Home, under the Trophy Room pill.
-        if (currentTab == "Home" && !showTrophyRoom && !showShop && !showBoliVoices) {
+        // Portrait only — in landscape it lives in the right-side action
+        // panel instead, so it can't cover the Talk button.
+        if (currentTab == "Home" && !showTrophyRoom && !showShop && !showBoliVoices && !isLandscape) {
             Button(
                 onClick = { showShop = true },
                 modifier = Modifier
