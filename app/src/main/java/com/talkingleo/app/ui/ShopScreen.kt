@@ -720,7 +720,7 @@ fun ShopScreen(
                                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
                                         colors = ButtonDefaults.buttonColors(
                                             containerColor = Color(0xFFFFD54F),
-                                            contentColor = Color(0xFF4E342E)
+                                            contentColor = Color.White
                                         )
                                     ) {
                                         Text("Buy", fontSize = 13.sp, fontWeight = FontWeight.Bold)
@@ -869,7 +869,7 @@ fun ShopScreen(
                                 ),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = Color(0xFFFFD54F),
-                                    contentColor = Color(0xFF4E342E)
+                                    contentColor = Color.White
                                 )
                             ) {
                                 Text("Buy", fontSize = 13.sp, fontWeight = FontWeight.Bold)
@@ -966,7 +966,7 @@ fun ShopScreen(
                         shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color(0xFFFFD54F),
-                            contentColor = Color(0xFF4E342E)
+                            contentColor = Color.White
                         )
                     ) {
                         Text("Buy", fontWeight = FontWeight.Bold)

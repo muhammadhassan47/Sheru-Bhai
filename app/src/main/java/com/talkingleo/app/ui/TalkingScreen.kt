@@ -975,7 +975,7 @@ fun TalkingScreen() {
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (manualTalking) Color(0xFFE53935) else Color(0xFFFFD54F),
-                            contentColor = if (manualTalking) Color.White else Color(0xFF4E342E)
+                            contentColor = Color.White
                         )
                     ) {
                         Icon(
@@ -1005,7 +1005,7 @@ fun TalkingScreen() {
                     contentPadding = PaddingValues(vertical = 8.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color(0xFFFFD54F),
-                        contentColor = Color(0xFF4E342E)
+                        contentColor = Color.White
                     )
                 ) {
                     Text("Play Boli Game", fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
@@ -1059,7 +1059,7 @@ fun TalkingScreen() {
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (manualTalking) Color(0xFFE53935) else Color(0xFFFFD54F),
-                            contentColor = if (manualTalking) Color.White else Color(0xFF4E342E)
+                            contentColor = Color.White
                         )
                     ) {
                         Icon(
@@ -1091,7 +1091,7 @@ fun TalkingScreen() {
                     contentPadding = PaddingValues(vertical = 10.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color(0xFFFFD54F),
-                        contentColor = Color(0xFF4E342E)
+                        contentColor = Color.White
                     )
                 ) {
                     Text("Play Boli Game", fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
@@ -1386,7 +1386,7 @@ fun TalkingScreen() {
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = if (spinnerAvailableToday) Color(0xFFFFD54F) else Color.Black.copy(alpha = 0.56f),
-                    contentColor = if (spinnerAvailableToday) Color(0xFF4E342E) else Color.White
+                    contentColor = Color.White
                 ),
                 border = BorderStroke(
                     1.dp,
@@ -1415,7 +1415,7 @@ fun TalkingScreen() {
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color(0xFFFFD54F),
-                    contentColor = Color(0xFF4E342E)
+                    contentColor = Color.White
                 ),
                 border = BorderStroke(1.dp, Color.White)
             ) {
@@ -1470,7 +1470,7 @@ fun TalkingScreen() {
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color(0xFFFFD54F),
-                    contentColor = Color(0xFF4E342E)
+                    contentColor = Color.White
                 ),
                 border = BorderStroke(1.dp, Color.White)
             ) {

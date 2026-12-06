@@ -692,9 +692,9 @@ fun DailySpinnerDialog(
                                 contentPadding = PaddingValues(vertical = 12.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = Color(0xFFFFD54F),
-                                    contentColor = Color(0xFF4E342E),
+                                    contentColor = Color.White,
                                     disabledContainerColor = Color(0xFFFFD54F).copy(alpha = 0.55f),
-                                    disabledContentColor = Color(0xFF4E342E)
+                                    disabledContentColor = Color.White
                                 )
                             ) {
                                 Text(
@@ -734,7 +734,7 @@ fun DailySpinnerDialog(
                                 contentPadding = PaddingValues(vertical = 12.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = Color(0xFFFFD54F),
-                                    contentColor = Color(0xFF4E342E)
+                                    contentColor = Color.White
                                 )
                             ) {
                                 Text(

@@ -243,7 +243,7 @@ fun BoliVoicesScreen(
                 shape = RoundedCornerShape(20.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color(0xFFFFD54F),
-                    contentColor = Color(0xFF4E342E)
+                    contentColor = Color.White
                 )
             ) {
                 Text("Done", fontWeight = FontWeight.Bold)

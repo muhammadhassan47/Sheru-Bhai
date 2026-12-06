@@ -276,7 +276,7 @@ fun SettingsScreen(
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color(0xFFFFD54F),
-                        contentColor = Color(0xFF4E342E)
+                        contentColor = Color.White
                     )
                 ) {
                     Text("Test Sheru Voice", fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -337,7 +337,7 @@ fun SettingsScreen(
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color(0xFFFFD54F),
-                            contentColor = Color(0xFF4E342E)
+                            contentColor = Color.White
                         )
                     ) {
                         Text("Save Text", fontWeight = FontWeight.Bold, fontSize = 12.sp)
@@ -346,7 +346,7 @@ fun SettingsScreen(
                         onClick = onRandomizeFortuneNow,
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFFD54F))
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
                     ) {
                         Text("Random Now", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
