@@ -387,7 +387,7 @@ private fun DanceButton(
         shape = RoundedCornerShape(10.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = Color(0xFFFFD54F),
-            contentColor = Color.White
+            contentColor = Color(0xFF4E342E)
         ),
         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
     ) {

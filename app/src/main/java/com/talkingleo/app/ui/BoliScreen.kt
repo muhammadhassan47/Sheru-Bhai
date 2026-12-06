@@ -1457,7 +1457,7 @@ fun BoliScreen(
                         ),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (isPaused) Color(0xFF43A047) else Color(0xFFFFD54F),
-                            contentColor = Color.White
+                            contentColor = if (isPaused) Color.White else Color(0xFF4E342E)
                         )
                     ) {
                         Icon(
@@ -1661,7 +1661,7 @@ fun BoliScreen(
                                     shape = RoundedCornerShape(20.dp),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = Color(0xFFFFD54F),
-                                        contentColor = Color.White
+                                        contentColor = Color(0xFF4E342E)
                                     )
                                 ) {
                                     Text("Play Again", fontWeight = FontWeight.Bold, maxLines = 1)
@@ -1735,7 +1735,7 @@ fun BoliScreen(
                                 shape = RoundedCornerShape(24.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = Color(0xFFFFD54F),
-                                    contentColor = Color.White
+                                    contentColor = Color(0xFF4E342E)
                                 )
                             ) {
                                 Text("Play Again", fontWeight = FontWeight.Bold, maxLines = 1)
@@ -1851,7 +1851,7 @@ fun BoliScreen(
                         shape = RoundedCornerShape(20.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color(0xFFFFD54F),
-                            contentColor = Color.White
+                            contentColor = Color(0xFF4E342E)
                         )
                     ) {
                         Text(
@@ -2202,7 +2202,7 @@ private fun MysteryBoxPanel(
                         shape = RoundedCornerShape(18.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color(0xFFFFD54F),
-                            contentColor = Color.White
+                            contentColor = Color(0xFF4E342E)
                         )
                     ) {
                         Text(
