@@ -2,6 +2,7 @@ package com.talkingleo.app.ui
 
 import android.content.Context
 import android.content.res.AssetFileDescriptor
+import android.content.res.Configuration
 import android.media.MediaPlayer
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animateFloatAsState
@@ -57,6 +58,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -355,6 +357,10 @@ fun ShopScreen(
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
+    // In landscape the screen is short, so the net worth card goes compact
+    // to leave room for the items to scroll.
+    val isLandscape =
+        LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val soundEffects = remember { SoundEffects() }
     var netWorth by remember { mutableLongStateOf(ShopRepository.netWorth(context)) }
     var cap by remember { mutableLongStateOf(ShopRepository.netWorthCap(context)) }
@@ -371,7 +377,7 @@ fun ShopScreen(
 
     // The net worth number counts down with an animation after every purchase.
     // A plain step animation in Longs: Compose has no Long value animation
-    // that keeps 10-trillion values exact, so the number counts down itself.
+    // that keeps trillion-scale values exact, so the number counts down itself.
     var displayedNetWorth by remember { mutableLongStateOf(netWorth) }
     LaunchedEffect(netWorth) {
         val start = displayedNetWorth
@@ -531,38 +537,39 @@ fun ShopScreen(
 
             // Sheru's net worth card: the number counts down with an animation
             // and the green bar follows it. Spend it all and the fortune
-            // doubles after 30 seconds.
+            // doubles after 30 seconds. Compact in landscape so the items
+            // have room to scroll instead of hiding behind it.
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
                     .background(Color.Black.copy(alpha = 0.5f))
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                    .padding(horizontal = 12.dp, vertical = if (isLandscape) 6.dp else 10.dp)
             ) {
                 Text(
                     text = "Sheru's Net Worth",
                     color = Color.White.copy(alpha = 0.8f),
-                    fontSize = 12.sp,
+                    fontSize = if (isLandscape) 10.sp else 12.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
                     text = "${formatNumber(displayedNetWorth)} coins",
                     color = Color(0xFF81C784),
-                    fontSize = 16.sp,
+                    fontSize = if (isLandscape) 14.sp else 16.sp,
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 1
                 )
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(if (isLandscape) 4.dp else 6.dp))
                 LinearProgressIndicator(
                     progress = animatedBar,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(8.dp)
+                        .height(if (isLandscape) 6.dp else 8.dp)
                         .clip(RoundedCornerShape(4.dp)),
                     color = Color(0xFF43A047),
                     trackColor = Color.White.copy(alpha = 0.18f),
                 )
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(if (isLandscape) 2.dp else 4.dp))
                 Text(
                     text = if (refillSecondsLeft > 0) {
                         "💸 All spent! Fortune doubles in ${refillSecondsLeft}s…"
@@ -570,7 +577,7 @@ fun ShopScreen(
                         "Total spent: ${formatNumber(totalSpent)} coins — Sheru never runs out!"
                     },
                     color = Color.White.copy(alpha = 0.7f),
-                    fontSize = 11.sp
+                    fontSize = if (isLandscape) 10.sp else 11.sp
                 )
             }
             if (notice != null) {
