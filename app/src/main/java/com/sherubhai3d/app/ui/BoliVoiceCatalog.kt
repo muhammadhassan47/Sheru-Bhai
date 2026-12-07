@@ -33,20 +33,25 @@ import com.sherubhai3d.app.R
  * One of Sheru's Boli voices. [resId] is null for locked voices that have
  * no recording yet — those are placeholders for voices the user will
  * upload later, and they can never be awarded until a recording exists.
+ * [unlockedByDefault] is false for voices that start locked and must be
+ * won (Boli mystery box, Daily Spinner, Daily Mystery Box); true for the
+ * voices that are playable from the start.
  */
 data class BoliVoiceItem(
     val id: String,
     val name: String,
     val description: String,
     val resId: Int?,
+    val unlockedByDefault: Boolean = true,
 )
 
 /**
- * The full Boli voice catalogue: the 5 recorded voices (unlocked) plus 5
- * locked slots for future uploads. A locked voice can be won from Boli
- * mystery boxes, the Daily Spinner and the Daily Mystery Box even before
- * its recording exists — it simply starts playing once the recording is
- * added. To add a new voice, give it a resId and keep it locked.
+ * The full Boli voice catalogue: 8 recorded voices — 5 playable from the
+ * start (1–5) and 3 locked ones (6–8) that can be won from Boli mystery
+ * boxes, the Daily Spinner and the Daily Mystery Box — plus 2 locked
+ * slots (9–10) for future uploads. A locked voice with a recording plays
+ * as soon as it is won. To add a new voice, give it a resId and set
+ * unlockedByDefault = false to keep it locked.
  */
 object BoliVoiceCatalog {
     val all: List<BoliVoiceItem> = listOf(
@@ -85,18 +90,21 @@ object BoliVoiceCatalog {
             "Arban Kharban Chant",
             "One of Sheru's recorded Boli lines.",
             R.raw.sheru_bhai_6,
+            unlockedByDefault = false,
         ),
         BoliVoiceItem(
             "sheru_boli_7",
-            "Boli Voice 7",
-            "A new Sheru voice — win it from Boli, spins and mystery boxes!",
-            null,
+            "Sheru Boli 7",
+            "One of Sheru's recorded Boli lines.",
+            R.raw.sheru_bhai,
+            unlockedByDefault = false,
         ),
         BoliVoiceItem(
             "sheru_boli_8",
-            "Boli Voice 8",
-            "A new Sheru voice — win it from Boli, spins and mystery boxes!",
-            null,
+            "Sheru Boli 8",
+            "One of Sheru's recorded Boli lines.",
+            R.raw.sheru_bid,
+            unlockedByDefault = false,
         ),
         BoliVoiceItem(
             "sheru_boli_9",
@@ -123,7 +131,7 @@ object BoliVoiceRepository {
     const val MAX_SELECTED = 3
 
     private fun defaultUnlocked(): Set<String> =
-        BoliVoiceCatalog.all.filter { it.resId != null }.map { it.id }.toSet()
+        BoliVoiceCatalog.all.filter { it.resId != null && it.unlockedByDefault }.map { it.id }.toSet()
 
     fun unlockedIds(context: Context): Set<String> {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
