@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PrivacyTip
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -116,6 +117,7 @@ private fun SettingsCard(
  * - Top-right fortune text input & auto-randomize toggle
  * - What this app does summary
  * - Clear Privacy Policy text
+ * - Credits for the CC-licensed 3D model, art and icons
  */
 @Composable
 fun SettingsScreen(
@@ -377,11 +379,30 @@ fun SettingsScreen(
                 title = "Privacy Policy"
             ) {
                 Text(
-                    text = "Talking Sheru Bhai respects your privacy and keeps everything on your device:\n" +
-                        "• No Data Collection: This app does not collect any personal data, does not require an account, does not track your location, and does not track how you use the app.\n" +
-                        "• Nothing Leaves Your Device: App settings such as volume levels, fortune text, and in-app coin scores are saved only on your device. Nothing you do in the app is uploaded, transmitted, or shared with any server or third party.\n" +
-                        "• Comments Are Fictional: The comments shown in the Videos tab are fictional and for entertainment only. Anything you type as a comment stays on your device — it is never uploaded, transmitted, or shared with anyone.\n" +
+                    text = "Talking Sheru Bhai respects your privacy:\n" +
+                        "• No Account, No Tracking: This app does not require an account, does not track your location, and does not track how you use the app.\n" +
+                        "• Saved On Your Device: App settings such as volume levels, fortune text, and in-app coin scores are saved only on your device. Nothing you do in the app is uploaded or shared by us with anyone.\n" +
+                        "• Streaming: Videos and shop photos are streamed from our media host (Cloudinary). Like any video or photo on the internet, loading them connects your device to their servers — we do not send them your name, your account, or anything you type in the app.\n" +
+                        "• Comments: Anything you type as a comment stays on your device — it is never uploaded, transmitted, or shared with anyone.\n" +
                         "• AI-Created Content: All voices, characters, videos, and images in this app are created by the developer using AI and are for entertainment purposes only.",
+                    color = Color.White.copy(alpha = 0.85f),
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp
+                )
+            }
+
+            // 5. Credits — the CC licences for the model, art and icons
+            // legally require the authors to be credited where users
+            // can see it (Google Play's IP policy too). This card is
+            // that credit: do not remove it.
+            SettingsCard(
+                icon = Icons.Filled.Star,
+                title = "Credits"
+            ) {
+                Text(
+                    text = "3D Lion Model: \"Sheru Bhai\" 3D character model by Ali Haider Kzm (Sketchfab), used under the Creative Commons Attribution 4.0 licence (CC BY 4.0).\n" +
+                        "Trophy & Treasure Art: 2D game assets by vinish.dev, used under CC BY 4.0.\n" +
+                        "Icons: game-icons.net, used under CC BY 3.0.",
                     color = Color.White.copy(alpha = 0.85f),
                     fontSize = 12.sp,
                     lineHeight = 18.sp

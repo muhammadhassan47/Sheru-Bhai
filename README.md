@@ -63,9 +63,9 @@ in the zip.
 The sheru.glb in the zip is the Sketchfab model "Sheru Bhai – 3D
 Character Model" by Ali Haider Kzm
 (https://sketchfab.com/3d-models/sheru-bhai-3d-character-model-211bd82efed54db8b598dd1f9274e81a),
-used under its CC Attribution 4.0 licence — the app shows a credit line
-for the author at the bottom of the screen, and that credit must stay
-there (or in the store listing) wherever the app is published. The
+used under its CC Attribution 4.0 licence — the app credits the author
+in Settings → Credits, and that credit must stay there (and in the
+store listing) wherever the app is published. The
 model was slimmed from 1,401,228 triangles to 107,004 so it runs
 smoothly on a phone, and rotated so the lion faces the camera. It has
 a real 2K texture, so it looks sharp. It has no animations and no
@@ -150,7 +150,7 @@ The first 3D version had three problems, all fixed here:
   Taps and swipes on these screens are swallowed so they never trigger
   the lion's tap/spin gestures underneath.
 - **Chat tab** shows "Chat coming soon!" for now.
-- **Credit:** the on-screen "3D model: Ali Haider Kzm · CC-BY" line is
-  removed. The credit stays here in the README — the model's CC-BY
-  licence still needs the author credited wherever the app is
-  published (for example in the store listing).
+- **Credit:** the 3D model, trophy art and icons are credited in the
+  app (Settings → Credits) and in the store listing — the CC-BY
+  licences require the authors to be credited where users can see it,
+  not only here in the README. Do not remove that card.

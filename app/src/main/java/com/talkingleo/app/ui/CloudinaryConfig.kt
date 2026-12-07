@@ -42,7 +42,7 @@ val VIDEOS: List<VideoItem> = listOf(
     VideoItem(
         publicId = "sheru_golden_card",
         title = "Sheru Bhai's Golden Premium Card",
-        caption = "Sheru drops his golden card… Black Panther goes shopping! 😈",
+        caption = "Sheru drops his golden card… the jungle's richest lion goes shopping! 😈",
         music = "Sheru's Billion Trillion Anthem",
         thumbnailRes = R.drawable.mansion_double_staircase
     ),
