@@ -10,7 +10,7 @@
         android:label="SheruBhai3D"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.TalkingLeo">
+        android:theme="@style/Theme.SheruBhai3D">
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"

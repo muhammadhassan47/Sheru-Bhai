@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "733230028733",
+    "project_id": "talking-sheru-bhai",
+    "storage_bucket": "talking-sheru-bhai.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:733230028733:android:6345b0fd8c8d77ad02e4d4",
+        "android_client_info": {
+          "package_name": "com.sherubhai3d.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAYCZW1eZh1i131LPzPoCGrEYoJMgMicIM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

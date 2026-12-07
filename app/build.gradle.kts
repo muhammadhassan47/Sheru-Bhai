@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace = "com.talkingleo.app"
+    namespace = "com.sherubhai3d.app"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.talkingleo.app"
+        applicationId = "com.sherubhai3d.app"
         minSdk = 26
         targetSdk = 35
         versionCode = 1

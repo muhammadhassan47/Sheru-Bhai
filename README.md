@@ -60,7 +60,7 @@ Salsa, Argue, HipHop and Talking clips).
 
 ## Run it
 
-1. Open the **TalkingLeo** folder in Android Studio (the inner folder that
+1. Open the **SheruBhai3D** folder in Android Studio (the inner folder that
    contains `settings.gradle.kts`).
 2. Let Gradle sync, then Run on a phone or emulator.
 3. If the lion has no voice, install a voice in the phone's
@@ -69,7 +69,7 @@ Salsa, Argue, HipHop and Talking clips).
 
 ## Details
 
-- Package: `com.talkingleo.app`
+- Package: `com.sherubhai3d.app`
 - Min SDK 26, target SDK 35, version 1.0.0.
 - Static check only on the machine that built this — it has no Android SDK,
   so the first Gradle sync in Android Studio is the real compile check.
