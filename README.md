@@ -1,4 +1,4 @@
-# Talking Sheru Bhai
+# SheruBhai3D
 
 A Talking Tom-style app with an original lion character, Sheru Bhai. He
 speaks his billion-trillion lines in his own voice, and reacts when you
@@ -48,29 +48,15 @@ poke his head, belly, paw or tail.
 - No ads, no accounts. Only permission: internet (INTERNET), for
   streaming videos in the Videos tab.
 
-## 3D character (optional)
+## 3D character
 
-The app can show a real 3D Sheru Bhai instead of the drawing, using
-Google Filament. Put your model file at
-`app/src/main/assets/sheru.glb` (see the README.txt in that folder).
-If the file is there, the 3D lion appears with a little gold "3D" badge
-next to the coins; if not, the 2D lion is shown and everything still
-works. The app plays the model's animations by name when they exist:
-Idle, Talk, Roar, Wave, Dance. The .glb is a binary file, so it is not
-in the GitHub repo — add it to your cloned project yourself, or get it
-in the zip.
-
-The sheru.glb in the zip is the Sketchfab model "Sheru Bhai – 3D
-Character Model" by Ali Haider Kzm
-(https://sketchfab.com/3d-models/sheru-bhai-3d-character-model-211bd82efed54db8b598dd1f9274e81a),
-used under its CC Attribution 4.0 licence — the app credits the author
-in Settings → Credits, and that credit must stay there (and in the
-store listing) wherever the app is published. The
-model was slimmed from 1,401,228 triangles to 107,004 so it runs
-smoothly on a phone, and rotated so the lion faces the camera. It has
-a real 2K texture, so it looks sharp. It has no animations and no
-skeleton yet — to make him dance, rig it first (Mixamo or Mesh2Motion),
-then the Dance button plays the real dance.
+The app shows a real 3D Sheru Bhai, rendered with Google Filament.
+The model file is at `app/src/main/assets/sheru.glb`. It is the
+developer's own model, made with Hunyuan 3D from Sheru images he
+generated with Gemini — not anyone else's model, so no third-party
+credit is owed for it. The app plays the model's animations by name
+when they exist: Idle, Talk, Roar, Wave, Dance (plus the merged
+Salsa, Argue, HipHop and Talking clips).
 
 ## Run it
 
@@ -115,7 +101,7 @@ The first 3D version had three problems, all fixed here:
   The 3D view now has six directional lights (key, fill, two strong
   back lights, a top light for the mane crown, a low front fill), so
   he is lit from every side. His front is brighter and more even too.
-- **Cleaner screen:** the level badge, the "Talking Sheru Bhai" title,
+- **Cleaner screen:** the level badge, the "SheruBhai3D" title,
   the XP bar, the gold 3D badge and the rename pencil are gone. The top
   bar now shows only the coins pill, on the right.
 - **Daily reward, type-to-say and phrase chips hidden for now:** the
@@ -150,7 +136,8 @@ The first 3D version had three problems, all fixed here:
   Taps and swipes on these screens are swallowed so they never trigger
   the lion's tap/spin gestures underneath.
 - **Chat tab** shows "Chat coming soon!" for now.
-- **Credit:** the 3D model, trophy art and icons are credited in the
-  app (Settings → Credits) and in the store listing — the CC-BY
-  licences require the authors to be credited where users can see it,
-  not only here in the README. Do not remove that card.
+- **Credit:** the trophy art and icons are credited in the app
+  (Settings → Credits) — the CC-BY licences require the authors to be
+  credited where users can see it, not only here in the README. Do
+  not remove that card. (The 3D lion is the developer's own model, so
+  it needs no third-party credit.)

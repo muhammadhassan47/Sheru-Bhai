@@ -259,7 +259,7 @@ private fun buildVictoryCardFile(context: Context, itemTitle: String, finalBid: 
         canvas.drawText("for $finalBid dollars!", cx, 890f, textPaint(56f, 0xFFFFFFFF.toInt()))
         canvas.drawText("BILLION TRILLION", cx, 1000f, textPaint(64f, 0xFFFFD54F.toInt()))
         canvas.drawText("Can you beat him in Boli?", cx, 1120f, textPaint(44f, 0xFFFFFFFF.toInt(), bold = false))
-        canvas.drawText("Talking Sheru Bhai", cx, 1210f, textPaint(40f, 0xFFFFD54F.toInt(), bold = false))
+        canvas.drawText("SheruBhai3D", cx, 1210f, textPaint(40f, 0xFFFFD54F.toInt(), bold = false))
 
         val dir = File(context.cacheDir, "shared").apply { mkdirs() }
         val out = File(dir, "sheru_victory.png")

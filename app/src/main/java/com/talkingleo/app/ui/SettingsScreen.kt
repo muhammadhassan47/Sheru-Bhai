@@ -117,7 +117,7 @@ private fun SettingsCard(
  * - Top-right fortune text input & auto-randomize toggle
  * - What this app does summary
  * - Clear Privacy Policy text
- * - Credits for the CC-licensed 3D model, art and icons
+ * - Credits for the CC-licensed art and icons
  */
 @Composable
 fun SettingsScreen(
@@ -361,7 +361,7 @@ fun SettingsScreen(
                 title = "What This App Does"
             ) {
                 Text(
-                    text = "Talking Sheru Bhai is an interactive 3D lion companion app.\n" +
+                    text = "SheruBhai3D is an interactive 3D lion companion app.\n" +
                         "• Tap Sheru: Tap him to wave, giggle, laugh, and high-five — and hear his billion-trillion voice lines.\n" +
                         "• 3D Reactions & Dances: Tap Sheru to wave, play random Sheru voice lines, or perform Salsa, Hip Hop, and emotes on his full-screen palace dance stage.\n" +
                         "• Luxury Collections: Browse Sheru's billionaire Cars and Houses galleries.\n" +
@@ -379,7 +379,7 @@ fun SettingsScreen(
                 title = "Privacy Policy"
             ) {
                 Text(
-                    text = "Talking Sheru Bhai respects your privacy:\n" +
+                    text = "SheruBhai3D respects your privacy:\n" +
                         "• No Account, No Tracking: This app does not require an account, does not track your location, and does not track how you use the app.\n" +
                         "• Saved On Your Device: App settings such as volume levels, fortune text, and in-app coin scores are saved only on your device. Nothing you do in the app is uploaded or shared by us with anyone.\n" +
                         "• Streaming: Videos and shop photos are streamed from our media host (Cloudinary). Like any video or photo on the internet, loading them connects your device to their servers — we do not send them your name, your account, or anything you type in the app.\n" +
@@ -391,17 +391,17 @@ fun SettingsScreen(
                 )
             }
 
-            // 5. Credits — the CC licences for the model, art and icons
+            // 5. Credits — the CC licences for the art and icons
             // legally require the authors to be credited where users
             // can see it (Google Play's IP policy too). This card is
-            // that credit: do not remove it.
+            // that credit: do not remove it. (The 3D lion is the
+            // developer's own model, so it needs no third-party credit.)
             SettingsCard(
                 icon = Icons.Filled.Star,
                 title = "Credits"
             ) {
                 Text(
-                    text = "3D Lion Model: \"Sheru Bhai\" 3D character model by Ali Haider Kzm (Sketchfab), used under the Creative Commons Attribution 4.0 licence (CC BY 4.0).\n" +
-                        "Trophy & Treasure Art: 2D game assets by vinish.dev, used under CC BY 4.0.\n" +
+                    text = "Trophy & Treasure Art: 2D game assets by vinish.dev, used under CC BY 4.0.\n" +
                         "Icons: game-icons.net, used under CC BY 3.0.",
                     color = Color.White.copy(alpha = 0.85f),
                     fontSize = 12.sp,
