@@ -76,15 +76,15 @@ object BoliVoiceCatalog {
         ),
         BoliVoiceItem(
             "sheru_boli_5",
-            "Arban Kharban Chant",
-            "Arban tarban sharban… meri boli bees trillion!",
+            "Sheru Boli 5",
+            "One of Sheru's recorded Boli lines.",
             R.raw.sheru_bhai_5,
         ),
         BoliVoiceItem(
             "sheru_boli_6",
-            "Boli Voice 6",
-            "A new Sheru voice — win it from Boli, spins and mystery boxes!",
-            null,
+            "Arban Kharban Chant",
+            "One of Sheru's recorded Boli lines.",
+            R.raw.sheru_bhai_6,
         ),
         BoliVoiceItem(
             "sheru_boli_7",
