@@ -13,3 +13,6 @@ local.properties
 *.jks
 app/build/
 app/release/
+
+# Never commit Firebase config (contains API keys)
+app/google-services.json
