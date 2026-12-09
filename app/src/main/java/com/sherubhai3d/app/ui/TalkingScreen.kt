@@ -318,6 +318,9 @@ fun TalkingScreen() {
         mutableStateOf(DailySpinnerRepository.canSpinToday(context))
     }
     var unlockRefreshKey by remember { mutableIntStateOf(0) }
+    // New users: hold the daily auto-popups until they have spent some time
+    // in the app or a day has passed since first launch (DailyPopupGate).
+    remember { DailyPopupGate.recordLaunch(context) }
     // Camera orbit for the 3D lion: drag left/right to spin him around.
     var azimuthDeg by remember { mutableStateOf(0f) }
     var danceKey by remember { mutableIntStateOf(0) }
@@ -356,9 +359,23 @@ fun TalkingScreen() {
             prefs.edit().putString("sheru_fortune_text", next).apply()
         }
     }
-    LaunchedEffect(currentTab, showBoli, showTrophyRoom) {
+    // Track total time in the app so the daily popups unlock for new users
+    // after they have spent some time here (see DailyPopupGate).
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000L)
+            DailyPopupGate.addTimeSpent(context, 30_000L)
+        }
+    }
+    LaunchedEffect(currentTab, showBoli, showTrophyRoom, showShop, showBoliVoices) {
         if (currentTab == "Home" && !showBoli && !showTrophyRoom && !showShop && !showBoliVoices && !autoSpinnerPrompted) {
             delay(650L)
+            // New users do not get the daily popups straight away: hold them
+            // until they have spent some time in the app or a day has passed
+            // since first launch. Re-check while they stay on Home.
+            while (!DailyPopupGate.popupsUnlocked(context)) {
+                delay(30_000L)
+            }
             autoSpinnerPrompted = true
             if (DailySpinnerRepository.canSpinToday(context)) {
                 spinnerAvailableToday = true
@@ -1593,7 +1610,11 @@ fun TalkingScreen() {
             onDismiss = {
                 showDailySpinner = false
                 spinnerAvailableToday = DailySpinnerRepository.canSpinToday(context)
-                if (DailyMysteryBoxRepository.canOpenToday(context)) {
+                // New users: no mystery box straight after a manual spin
+                // either, until the daily popups unlock (DailyPopupGate).
+                if (DailyPopupGate.popupsUnlocked(context) &&
+                    DailyMysteryBoxRepository.canOpenToday(context)
+                ) {
                     showDailyMysteryBox = true
                 }
             },

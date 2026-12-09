@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- purchase_kaching.mp3 is loaded by name via getIdentifier() in
+     ShopScreen.kt, so the resource shrinker cannot see it as used.
+     Keep it in release builds (isShrinkResources = true). The wildcard
+     also keeps the build working if the mp3 has not been copied into
+     res/raw yet, in which case buying falls back to the coin sound. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@raw/purchase_*" />
