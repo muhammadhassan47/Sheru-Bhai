@@ -59,6 +59,9 @@ dependencies {
     // Schedules the twice-daily Sheru reminder notifications
     // (see SheruReminders.kt). Survives reboots; no server needed.
     implementation("androidx.work:work-runtime-ktx:2.10.1")
+    // In-app update prompt: when a newer version is on Google Play, the
+    // app offers "Update now / Later" (see MainActivity).
+    implementation("com.google.android.play:app-update:2.1.0")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-tooling-preview")
