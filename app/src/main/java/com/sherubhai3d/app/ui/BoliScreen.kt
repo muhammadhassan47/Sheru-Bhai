@@ -137,19 +137,6 @@ private val BoliOpponents = listOf(
     ),
 )
 
-private val TigerBoliVoices = listOf(
-    R.raw.tiger_voice_1,
-    R.raw.tiger_voice_2,
-    R.raw.tiger_voice_3,
-)
-
-/** Bear's recorded Boli voice lines — shuffled per battle, like Tiger's. */
-private val BearBoliVoices = listOf(
-    R.raw.bear_boli_orion_1,
-    R.raw.bear_boli_orion_2,
-    R.raw.bear_boli_orion_3,
-)
-
 /** One spoken bid in the battle. */
 private data class BoliTurn(
     val speaker: String, // "sheru" or "opponent"
@@ -629,7 +616,10 @@ fun BoliScreen(
                 mysteryPrize = MysteryPrize(
                     badgeText = "🎙️ BOLI VOICE UNLOCKED!",
                     title = voice.name,
-                    subtitle = "Now in your Boli Voices list — pick it before the next match!",
+                    subtitle = if (voice.character == "Sheru")
+                        "Now in your Boli Voices list — pick it before the next match!"
+                    else
+                        "Now in your More Voices list — ${voice.character} will use it in Boli battles!",
                     emoji = "🎙️",
                     accentColor = Color(0xFFFFD54F),
                 )
@@ -714,8 +704,10 @@ fun BoliScreen(
         // Sheru's battle voices: the user's picked (up to 3), or all unlocked
         // voices when nothing is picked.
         val shuffledSheruVoices = BoliVoiceRepository.selectedVoiceResIds(context).shuffled()
-        val shuffledTigerVoices = TigerBoliVoices.shuffled()
-        val shuffledBearVoices = BearBoliVoices.shuffled()
+        val shuffledTigerVoices =
+            BoliVoiceRepository.opponentVoiceResIds(context, "Tiger").shuffled()
+        val shuffledBearVoices =
+            BoliVoiceRepository.opponentVoiceResIds(context, "Bear").shuffled()
 
         suspend fun pauseAwareDelay(ms: Long): Boolean {
             var remaining = ms
@@ -776,12 +768,16 @@ fun BoliScreen(
                     // per battle, like Tiger) — no robot TTS voice for him.
                     val dur = when (opponent.name) {
                         "Tiger" -> {
-                            val voiceRes = shuffledTigerVoices[opponentBidIdx % shuffledTigerVoices.size]
-                            playVoiceClip(voiceRes)
+                            if (shuffledTigerVoices.isEmpty()) 0L
+                            else playVoiceClip(
+                                shuffledTigerVoices[opponentBidIdx % shuffledTigerVoices.size]
+                            )
                         }
                         "Bear" -> {
-                            val voiceRes = shuffledBearVoices[opponentBidIdx % shuffledBearVoices.size]
-                            playVoiceClip(voiceRes)
+                            if (shuffledBearVoices.isEmpty()) 0L
+                            else playVoiceClip(
+                                shuffledBearVoices[opponentBidIdx % shuffledBearVoices.size]
+                            )
                         }
                         else -> 0L
                     }
@@ -1833,7 +1829,7 @@ fun BoliScreen(
                             .height(320.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        items(BoliVoiceCatalog.all, key = { it.id }) { voice ->
+                        items(BoliVoiceCatalog.forCharacter("Sheru"), key = { it.id }) { voice ->
                             BoliVoiceRow(
                                 voice = voice,
                                 isUnlocked = voice.id in voiceUnlockedIds,

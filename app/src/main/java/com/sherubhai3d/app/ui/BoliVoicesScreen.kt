@@ -214,7 +214,7 @@ fun BoliVoicesScreen(
                     .weight(1f),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                itemsIndexed(BoliVoiceCatalog.all, key = { _, voice -> voice.id }) { index, voice ->
+                itemsIndexed(BoliVoiceCatalog.forCharacter("Sheru"), key = { _, voice -> voice.id }) { index, voice ->
                     // Little staggered entrance: each voice slides in after the one above it.
                     AnimatedVisibility(
                         visible = true,

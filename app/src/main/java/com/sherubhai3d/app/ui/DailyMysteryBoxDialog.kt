@@ -239,7 +239,10 @@ fun DailyMysteryBoxDialog(
                         textAlign = TextAlign.Center
                     )
                     Text(
-                        text = "${p.voice.name} — now in your Boli Voices list!",
+                        text = if (p.voice.character == "Sheru")
+                            "${p.voice.name} — now in your Boli Voices list!"
+                        else
+                            "${p.voice.name} — now in your More Voices list!",
                         color = Color.White.copy(alpha = 0.85f),
                         fontSize = 13.sp,
                         textAlign = TextAlign.Center

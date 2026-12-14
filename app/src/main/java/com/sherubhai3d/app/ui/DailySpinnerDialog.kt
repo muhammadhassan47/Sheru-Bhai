@@ -399,7 +399,10 @@ object DailySpinnerRepository {
                         isTryAgain = false,
                         badge = "🎙️ BOLI VOICE UNLOCKED!",
                         title = reward.voice.name,
-                        subtitle = "Now in your Boli Voices list!",
+                        subtitle = if (reward.voice.character == "Sheru")
+                            "Now in your Boli Voices list!"
+                        else
+                            "Now in your More Voices list!",
                         emoji = "🎙️",
                         accent = Color(0xFFFFD54F),
                     )

@@ -30,12 +30,13 @@ import androidx.compose.ui.unit.sp
 import com.sherubhai3d.app.R
 
 /**
- * One of Sheru's Boli voices. [resId] is null for locked voices that have
- * no recording yet — those are placeholders for voices the user will
- * upload later, and they can never be awarded until a recording exists.
- * [unlockedByDefault] is false for voices that start locked and must be
- * won (Boli mystery box, Daily Spinner, Daily Mystery Box); true for the
- * voices that are playable from the start.
+ * One Boli voice. [character] is "Sheru", "Bear" or "Tiger": Sheru's
+ * voices live in the Boli Voices list (pick up to 3 for matches), Bear
+ * and Tiger voices live in More Voices and join that opponent's battle
+ * rotation once unlocked. [resId] is null for locked voices that have
+ * no recording yet. [unlockedByDefault] is false for voices that start
+ * locked and must be won (Boli mystery box, Daily Spinner, Daily
+ * Mystery Box); true for the voices playable from the start.
  */
 data class BoliVoiceItem(
     val id: String,
@@ -43,15 +44,16 @@ data class BoliVoiceItem(
     val description: String,
     val resId: Int?,
     val unlockedByDefault: Boolean = true,
+    val character: String = "Sheru",
 )
 
 /**
- * The full Boli voice catalogue: 8 recorded voices — 5 playable from the
- * start (1–5) and 3 locked ones (6–8) that can be won from Boli mystery
- * boxes, the Daily Spinner and the Daily Mystery Box — plus 2 locked
- * slots (9–10) for future uploads. A locked voice with a recording plays
- * as soon as it is won. To add a new voice, give it a resId and set
- * unlockedByDefault = false to keep it locked.
+ * The full Boli voice catalogue:
+ * - Sheru: 10 voices — 1–5 playable from the start, 6–10 locked.
+ * - Bear: 6 voices — 1–3 playable from the start, 4–6 locked.
+ * - Tiger: 5 voices — 1–3 playable from the start, 4–5 locked.
+ * Locked voices are won from the Boli win mystery box, the Daily
+ * Spinner and the Daily Mystery Box, and play as soon as they are won.
  */
 object BoliVoiceCatalog {
     val all: List<BoliVoiceItem> = listOf(
@@ -108,17 +110,106 @@ object BoliVoiceCatalog {
         ),
         BoliVoiceItem(
             "sheru_boli_9",
-            "Boli Voice 9",
-            "A new Sheru voice — win it from Boli, spins and mystery boxes!",
-            null,
+            "Sheru Boli 9",
+            "One of Sheru's recorded Boli lines.",
+            R.raw.sheru_bhai_9,
+            unlockedByDefault = false,
         ),
         BoliVoiceItem(
             "sheru_boli_10",
-            "Boli Voice 10",
-            "A new Sheru voice — win it from Boli, spins and mystery boxes!",
-            null,
+            "Sheru Boli 10",
+            "One of Sheru's recorded Boli lines.",
+            R.raw.sheru_bhai_10,
+            unlockedByDefault = false,
+        ),
+        // Bear voices (More Voices). 1–3 from the start, 4–6 locked.
+        BoliVoiceItem(
+            "bear_voice_1",
+            "Bear Voice 1",
+            "One of Bear Bhai's Boli lines.",
+            R.raw.bear_boli_orion_1,
+            character = "Bear",
+        ),
+        BoliVoiceItem(
+            "bear_voice_2",
+            "Bear Voice 2",
+            "One of Bear Bhai's Boli lines.",
+            R.raw.bear_boli_orion_2,
+            character = "Bear",
+        ),
+        BoliVoiceItem(
+            "bear_voice_3",
+            "Bear Voice 3",
+            "One of Bear Bhai's Boli lines.",
+            R.raw.bear_boli_orion_3,
+            character = "Bear",
+        ),
+        BoliVoiceItem(
+            "bear_voice_4",
+            "Bear Voice 4",
+            "One of Bear Bhai's Boli lines.",
+            R.raw.bear_leo_aaja,
+            unlockedByDefault = false,
+            character = "Bear",
+        ),
+        BoliVoiceItem(
+            "bear_voice_5",
+            "Bear Voice 5",
+            "One of Bear Bhai's Boli lines.",
+            R.raw.bear_leo_kya_re,
+            unlockedByDefault = false,
+            character = "Bear",
+        ),
+        BoliVoiceItem(
+            "bear_voice_6",
+            "Bear Voice 6",
+            "One of Bear Bhai's Boli lines.",
+            R.raw.bear_leo_oye,
+            unlockedByDefault = false,
+            character = "Bear",
+        ),
+        // Tiger voices (More Voices). 1–3 from the start, 4–5 locked.
+        BoliVoiceItem(
+            "tiger_voice_1",
+            "Tiger Voice 1",
+            "One of Tiger's Boli lines.",
+            R.raw.tiger_voice_1,
+            character = "Tiger",
+        ),
+        BoliVoiceItem(
+            "tiger_voice_2",
+            "Tiger Voice 2",
+            "One of Tiger's Boli lines.",
+            R.raw.tiger_voice_2,
+            character = "Tiger",
+        ),
+        BoliVoiceItem(
+            "tiger_voice_3",
+            "Tiger Voice 3",
+            "One of Tiger's Boli lines.",
+            R.raw.tiger_voice_3,
+            character = "Tiger",
+        ),
+        BoliVoiceItem(
+            "tiger_voice_4",
+            "Tiger Voice 4",
+            "One of Tiger's Boli lines.",
+            R.raw.tiger_castor_power,
+            unlockedByDefault = false,
+            character = "Tiger",
+        ),
+        BoliVoiceItem(
+            "tiger_voice_5",
+            "Tiger Voice 5",
+            "One of Tiger's Boli lines.",
+            R.raw.tiger_castor,
+            unlockedByDefault = false,
+            character = "Tiger",
         ),
     )
+
+    fun forCharacter(character: String): List<BoliVoiceItem> =
+        all.filter { it.character == character }
 
     fun byId(id: String): BoliVoiceItem? = all.find { it.id == id }
 }
@@ -135,11 +226,15 @@ object BoliVoiceRepository {
 
     fun unlockedIds(context: Context): Set<String> {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        if (!prefs.contains(KEY_UNLOCKED)) {
-            prefs.edit().putStringSet(KEY_UNLOCKED, defaultUnlocked()).apply()
-            return defaultUnlocked()
+        val saved = prefs.getStringSet(KEY_UNLOCKED, emptySet()) ?: emptySet()
+        // Default voices are always unlocked. Unioning them in also
+        // migrates older installs whose saved set predates the Bear
+        // and Tiger voices joining the catalogue.
+        val unlocked = saved + defaultUnlocked()
+        if (unlocked != saved) {
+            prefs.edit().putStringSet(KEY_UNLOCKED, unlocked).apply()
         }
-        return prefs.getStringSet(KEY_UNLOCKED, defaultUnlocked()) ?: defaultUnlocked()
+        return unlocked
     }
 
     fun isUnlocked(context: Context, id: String): Boolean = id in unlockedIds(context)
@@ -174,7 +269,10 @@ object BoliVoiceRepository {
         val saved = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getStringSet(KEY_SELECTED, emptySet()) ?: emptySet()
         val unlocked = unlockedIds(context)
-        return saved.filter { it in unlocked }.take(MAX_SELECTED)
+        // Only Sheru's voices can be picked for his bids.
+        return saved.filter { id ->
+            id in unlocked && BoliVoiceCatalog.byId(id)?.character == "Sheru"
+        }.take(MAX_SELECTED)
     }
 
     fun setSelected(context: Context, ids: List<String>) {
@@ -192,10 +290,20 @@ object BoliVoiceRepository {
         val selected = selectedIds(context)
             .mapNotNull { BoliVoiceCatalog.byId(it)?.resId }
         if (selected.isNotEmpty()) return selected
-        return BoliVoiceCatalog.all
+        return BoliVoiceCatalog.forCharacter("Sheru")
             .filter { it.id in unlockedIds(context) }
             .mapNotNull { it.resId }
     }
+
+    /**
+     * Raw voice clips an opponent (Bear / Tiger) uses in Boli: every
+     * unlocked voice for that character. Locked voices join the
+     * rotation as soon as they are won.
+     */
+    fun opponentVoiceResIds(context: Context, character: String): List<Int> =
+        BoliVoiceCatalog.forCharacter(character)
+            .filter { it.id in unlockedIds(context) }
+            .mapNotNull { it.resId }
 }
 
 /**
@@ -213,6 +321,7 @@ fun BoliVoiceRow(
     onPreview: () -> Unit,
     onToggleSelect: () -> Unit,
     modifier: Modifier = Modifier,
+    showSelect: Boolean = true,
 ) {
     val hasAudio = voice.resId != null
     Row(
@@ -273,7 +382,7 @@ fun BoliVoiceRow(
                 maxLines = 2
             )
         }
-        if (isUnlocked && hasAudio) {
+        if (showSelect && isUnlocked && hasAudio) {
             Icon(
                 imageVector = if (isSelected) Icons.Filled.CheckCircle
                 else Icons.Filled.RadioButtonUnchecked,

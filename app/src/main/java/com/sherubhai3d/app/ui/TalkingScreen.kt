@@ -309,6 +309,8 @@ fun TalkingScreen() {
     var showShop by remember { mutableStateOf(false) }
     // Boli Voices list overlay, opened from the Home screen.
     var showBoliVoices by remember { mutableStateOf(false) }
+    // More Voices (Bear & Tiger) list overlay, opened from Home.
+    var showMoreVoices by remember { mutableStateOf(false) }
     // Daily Mystery Box popup (once a day).
     var showDailyMysteryBox by remember { mutableStateOf(false) }
     // Daily Lucky Spinner popup + Home button state.
@@ -367,8 +369,8 @@ fun TalkingScreen() {
             DailyPopupGate.addTimeSpent(context, 30_000L)
         }
     }
-    LaunchedEffect(currentTab, showBoli, showTrophyRoom, showShop, showBoliVoices) {
-        if (currentTab == "Home" && !showBoli && !showTrophyRoom && !showShop && !showBoliVoices && !autoSpinnerPrompted) {
+    LaunchedEffect(currentTab, showBoli, showTrophyRoom, showShop, showBoliVoices, showMoreVoices) {
+        if (currentTab == "Home" && !showBoli && !showTrophyRoom && !showShop && !showBoliVoices && !showMoreVoices && !autoSpinnerPrompted) {
             delay(650L)
             // New users do not get the daily popups straight away: hold them
             // until they have spent some time in the app or a day has passed
@@ -795,15 +797,16 @@ fun TalkingScreen() {
         currentTab = if (currentTab == "Settings") lastNonSettingsTab else "Home"
     }
 
-    // System back closes an open overlay (Shop, Boli Voices, Trophy Room)
-    // and returns to Home, instead of exiting the app.
-    BackHandler(enabled = showShop || showBoliVoices || showTrophyRoom) {
+    // System back closes an open overlay (Shop, Boli Voices, More
+    // Voices, Trophy Room) and returns to Home, instead of exiting.
+    BackHandler(enabled = showShop || showBoliVoices || showMoreVoices || showTrophyRoom) {
         when {
             showShop -> {
                 showShop = false
                 unlockRefreshKey++
             }
             showBoliVoices -> showBoliVoices = false
+            showMoreVoices -> showMoreVoices = false
             showTrophyRoom -> showTrophyRoom = false
         }
     }
@@ -1431,7 +1434,7 @@ fun TalkingScreen() {
         }
 
         // Daily Spin button on Home, under the top-left Settings icon.
-        if (currentTab == "Home" && !showTrophyRoom && !showShop && !showBoliVoices) {
+        if (currentTab == "Home" && !showTrophyRoom && !showShop && !showBoliVoices && !showMoreVoices) {
             Button(
                 onClick = {
                     spinnerAvailableToday = DailySpinnerRepository.canSpinToday(context)
@@ -1463,7 +1466,7 @@ fun TalkingScreen() {
         }
 
         // Boli Voices button on Home, right under the Daily Spin button.
-        if (currentTab == "Home" && !showTrophyRoom && !showShop && !showBoliVoices) {
+        if (currentTab == "Home" && !showTrophyRoom && !showShop && !showBoliVoices && !showMoreVoices) {
             Button(
                 onClick = { showBoliVoices = true },
                 modifier = Modifier
@@ -1488,10 +1491,36 @@ fun TalkingScreen() {
             }
         }
 
+        // More Voices button on Home, right under the Boli Voices button.
+        if (currentTab == "Home" && !showTrophyRoom && !showShop && !showBoliVoices && !showMoreVoices) {
+            Button(
+                onClick = { showMoreVoices = true },
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .statusBarsPadding()
+                    .displayCutoutPadding()
+                    .padding(top = 152.dp, start = 12.dp),
+                shape = RoundedCornerShape(20.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFFFFD54F),
+                    contentColor = Color(0xFF4E342E)
+                ),
+                border = BorderStroke(1.dp, Color.White)
+            ) {
+                Text(
+                    text = "🎙️ More Voices",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1
+                )
+            }
+        }
+
         // Trophy Room button on Home, under the top-right fortune pill.
         // Portrait only — in landscape it shares the top row of the
         // right-side action panel instead, so it can't cover Wave/Talk.
-        if (currentTab == "Home" && !showTrophyRoom && !showShop && !showBoliVoices && !isLandscape) {
+        if (currentTab == "Home" && !showTrophyRoom && !showShop && !showBoliVoices && !showMoreVoices && !isLandscape) {
             val ownedTrophyCount = remember(unlockRefreshKey) {
                 TrophyRoomRepository.ownedCount(context)
             }
@@ -1522,7 +1551,7 @@ fun TalkingScreen() {
         // Shop button on Home, under the Trophy Room pill.
         // Portrait only — in landscape it lives in the right-side action
         // panel instead, so it can't cover the Talk button.
-        if (currentTab == "Home" && !showTrophyRoom && !showShop && !showBoliVoices && !isLandscape) {
+        if (currentTab == "Home" && !showTrophyRoom && !showShop && !showBoliVoices && !showMoreVoices && !isLandscape) {
             Button(
                 onClick = { showShop = true },
                 modifier = Modifier
@@ -1587,6 +1616,14 @@ fun TalkingScreen() {
         BoliVoicesScreen(
             voiceVolume = voiceVolume,
             onBack = { showBoliVoices = false }
+        )
+    }
+
+    // More Voices (Bear & Tiger): full-screen overlay on top of home.
+    if (showMoreVoices) {
+        MoreVoicesScreen(
+            voiceVolume = voiceVolume,
+            onBack = { showMoreVoices = false }
         )
     }
 
