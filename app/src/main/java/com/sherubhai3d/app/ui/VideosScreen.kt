@@ -458,7 +458,11 @@ private fun VideoPage(
                     PlayerView(ctx).apply {
                         this.player = player
                         useController = false
-                        resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                        // Fill the whole screen (Shorts/TikTok style) instead
+                        // of letterboxing with black bars top and bottom on
+                        // tall phones. ZOOM scales the video to cover the
+                        // screen, cropping a little from the top/bottom.
+                        resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                     }
                 },
                 modifier = Modifier.fillMaxSize()
@@ -470,7 +474,7 @@ private fun VideoPage(
                 painter = painterResource(video.imageRes),
                 contentDescription = video.title,
                 modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Fit
+                contentScale = ContentScale.Crop
             )
         }
         // Dark gradients top + bottom so text and buttons stay readable.
