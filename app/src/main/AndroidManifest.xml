@@ -3,6 +3,8 @@
 
     <!-- Video streaming (Videos tab, Cloudinary). -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Sheru reminder notifications, twice a day (see SheruReminders.kt). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:allowBackup="true"
