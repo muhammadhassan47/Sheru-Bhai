@@ -91,9 +91,10 @@ import kotlinx.coroutines.launch
 /** Possible rewards on a Daily Spinner slice. */
 sealed interface SpinnerReward {
     data class BiddingItem(val item: BoliAuctionItem) : SpinnerReward
-    data class House(val index: Int, val item: LuxuryGalleryItem) : SpinnerReward
-    data class Car(val index: Int, val item: LuxuryGalleryItem) : SpinnerReward
+    // NOTE: no House/Car rewards here on purpose — Sheru's houses and
+    // cars unlock from mystery boxes and Boli wins, never the spinner.
     data class Trophy(val item: TrophyItem) : SpinnerReward
+    data class Coins(val amount: Int) : SpinnerReward
     data class Voice(val voice: BoliVoiceItem) : SpinnerReward
     data object TryAgain : SpinnerReward
 }
@@ -105,11 +106,9 @@ data class SpinnerSlice(
     val reward: SpinnerReward,
 )
 
-/** The picture a wheel slice can show (bidding items, houses and cars have one). */
+/** The picture a wheel slice can show (bidding items have one). */
 private fun spinnerSliceImageRes(slice: SpinnerSlice): Int? = when (val reward = slice.reward) {
     is SpinnerReward.BiddingItem -> reward.item.imageRes
-    is SpinnerReward.House -> reward.item.imageRes
-    is SpinnerReward.Car -> reward.item.imageRes
     else -> null
 }
 
@@ -164,28 +163,7 @@ object DailySpinnerRepository {
         return SpinnerSlice(label, "💎", color, SpinnerReward.BiddingItem(item))
     }
 
-    private fun houseSlice(index: Int, item: LuxuryGalleryItem, color: Color): SpinnerSlice {
-        val label = when (index) {
-            0 -> "Sky Cinema"
-            1 -> "Cliff Dome"
-            2 -> "Neon Atrium"
-            3 -> "Cyber House"
-            else -> shortLabel(item.title)
-        }
-        return SpinnerSlice(label, "🏰", color, SpinnerReward.House(index, item))
-    }
-
-    private fun carSlice(index: Int, item: LuxuryGalleryItem, color: Color): SpinnerSlice {
-        val label = when (index) {
-            0 -> "Hypercar"
-            1 -> "Flying Car"
-            2 -> "Pool Cars"
-            else -> shortLabel(item.title)
-        }
-        return SpinnerSlice(label, "🏎️", color, SpinnerReward.Car(index, item))
-    }
-
-    /** Generates the wheel: Bidding Items, Houses, Cars, Trophies, Try Again and TWO locked-voice slices whenever at least two locked voices remain. */
+    /** Generates the wheel: Bidding Items, Trophies, Coins, Try Again and TWO locked-voice slices whenever at least two locked voices remain. Houses and cars are never on the wheel. */
     fun generateWheelSlices(context: Context): List<SpinnerSlice> {
         val palette = listOf(
             Color(0xFFC62828), // Royal Crimson
@@ -202,24 +180,12 @@ object DailySpinnerRepository {
             !CollectionUnlockRepository.isBiddingItemUnlocked(context, it)
         }
         val biddingPool = (lockedBidding.shuffled() + BoliAuctionItem.entries.shuffled()).distinct()
-        val pickedBidding = biddingPool.take(2)
-
-        val lockedHouseIdx = (1 until SheruHouseCollection.size).filter {
-            !CollectionUnlockRepository.isHouseUnlocked(context, it)
-        }
-        val houseIndices = (lockedHouseIdx.shuffled() + SheruHouseCollection.indices.shuffled()).distinct()
-        val pickedHouseIdx = houseIndices.take(2)
-
-        val lockedCarIdx = (1 until SheruCarCollection.size).filter {
-            !CollectionUnlockRepository.isCarUnlocked(context, it)
-        }
-        val carIndices = (lockedCarIdx.shuffled() + SheruCarCollection.indices.shuffled()).distinct()
-        val pickedCarIdx = carIndices.first()
+        val pickedBidding = biddingPool.take(3)
 
         val ownedTrophies = TrophyRoomRepository.ownedIds(context)
         val unownedTrophies = AllTrophies.filter { it.id !in ownedTrophies }
         val trophyPool = (unownedTrophies.shuffled() + AllTrophies.shuffled()).distinctBy { it.id }
-        val pickedTrophies = trophyPool.take(2)
+        val pickedTrophies = trophyPool.take(3)
 
         // TWO different locked voices join EVERY wheel (while at least two
         // remain locked), so voices unlock more often and no daily wheel
@@ -231,14 +197,20 @@ object DailySpinnerRepository {
 
         val rawItems = buildList {
             add(biddingSlice(pickedBidding[0], Color.Unspecified))
-            add(houseSlice(pickedHouseIdx[0], SheruHouseCollection[pickedHouseIdx[0]], Color.Unspecified))
-            add(carSlice(pickedCarIdx, SheruCarCollection[pickedCarIdx], Color.Unspecified))
             add(
                 SpinnerSlice(
                     shortLabel(pickedTrophies[0].title),
                     pickedTrophies[0].emoji,
                     Color.Unspecified,
                     SpinnerReward.Trophy(pickedTrophies[0])
+                )
+            )
+            add(
+                SpinnerSlice(
+                    "1000 Coins",
+                    "🪙",
+                    Color.Unspecified,
+                    SpinnerReward.Coins(1000)
                 )
             )
             add(
@@ -250,13 +222,21 @@ object DailySpinnerRepository {
                 )
             )
             add(biddingSlice(pickedBidding[1], Color.Unspecified))
-            add(houseSlice(pickedHouseIdx[1], SheruHouseCollection[pickedHouseIdx[1]], Color.Unspecified))
             add(
                 SpinnerSlice(
                     shortLabel(pickedTrophies[1].title),
                     pickedTrophies[1].emoji,
                     Color.Unspecified,
                     SpinnerReward.Trophy(pickedTrophies[1])
+                )
+            )
+            add(biddingSlice(pickedBidding[2], Color.Unspecified))
+            add(
+                SpinnerSlice(
+                    shortLabel(pickedTrophies[2].title),
+                    pickedTrophies[2].emoji,
+                    Color.Unspecified,
+                    SpinnerReward.Trophy(pickedTrophies[2])
                 )
             )
             for (voice in winnableVoices) {
@@ -317,58 +297,17 @@ object DailySpinnerRepository {
                 }
             }
 
-            is SpinnerReward.House -> {
+            is SpinnerReward.Coins -> {
                 markSpunToday(context)
-                val unlockedNow = CollectionUnlockRepository.unlockHouse(context, reward.index)
-                if (unlockedNow) {
-                    SpinnerOutcome(
-                        isTryAgain = false,
-                        badge = "🏰 MANSION UNLOCKED!",
-                        title = reward.item.title,
-                        subtitle = "${reward.item.priceTag} • Added to Sheru's Mansions!",
-                        imageRes = reward.item.imageRes,
-                        imageUrl = reward.item.imageUrl,
-                        accent = Color(0xFF80DEEA),
-                    )
-                } else {
-                    onBonusCoins(500)
-                    SpinnerOutcome(
-                        isTryAgain = false,
-                        badge = "🪙 +500 BONUS COINS!",
-                        title = reward.item.title,
-                        subtitle = "Already unlocked • +500 Coins added!",
-                        imageRes = reward.item.imageRes,
-                        imageUrl = reward.item.imageUrl,
-                        accent = Color(0xFFFFD54F),
-                    )
-                }
-            }
-
-            is SpinnerReward.Car -> {
-                markSpunToday(context)
-                val unlockedNow = CollectionUnlockRepository.unlockCar(context, reward.index)
-                if (unlockedNow) {
-                    SpinnerOutcome(
-                        isTryAgain = false,
-                        badge = "🏎️ CAR UNLOCKED!",
-                        title = reward.item.title,
-                        subtitle = "${reward.item.priceTag} • Added to Sheru's Garage!",
-                        imageRes = reward.item.imageRes,
-                        imageUrl = reward.item.imageUrl,
-                        accent = Color(0xFFFFD54F),
-                    )
-                } else {
-                    onBonusCoins(500)
-                    SpinnerOutcome(
-                        isTryAgain = false,
-                        badge = "🪙 +500 BONUS COINS!",
-                        title = reward.item.title,
-                        subtitle = "Already unlocked • +500 Coins added!",
-                        imageRes = reward.item.imageRes,
-                        imageUrl = reward.item.imageUrl,
-                        accent = Color(0xFFFFD54F),
-                    )
-                }
+                onBonusCoins(reward.amount)
+                SpinnerOutcome(
+                    isTryAgain = false,
+                    badge = "🪙 +${reward.amount} COINS!",
+                    title = "${reward.amount} Coins",
+                    subtitle = "Added to Sheru's coins!",
+                    emoji = "🪙",
+                    accent = Color(0xFFFFD54F),
+                )
             }
 
             is SpinnerReward.Trophy -> {
@@ -430,7 +369,8 @@ object DailySpinnerRepository {
 /**
  * Pop-up Daily Lucky Wheel dialog:
  * - Spins for 8 seconds with smooth deceleration and pointer tick audio
- * - Contains random Bidding Items, Mansions (Houses), Cars, Trophy Room items, and Try Again
+ * - Contains random Bidding Items, Trophy Room items, Coins and Try Again
+ *   (houses and cars unlock from mystery boxes / Boli wins, not here)
  * - Can only be claimed once per day (Try Again grants an immediate re-spin)
  * - Includes a "Play Later" / close button so the user can dismiss and spin later
  */
@@ -557,7 +497,7 @@ fun DailySpinnerDialog(
                             text = when {
                                 isSpinning -> "Good luck, beta! Spinning for 8s..."
                                 outcome?.isTryAgain == true -> "Free re-spin! Spin again!"
-                                canSpinToday -> "Win Mansions, Cars, Trophies & 2 Locked Voices!"
+                                canSpinToday -> "Win Bidding Items, Trophies, Coins & 2 Locked Voices!"
                                 else -> "Today's spin is complete — come back tomorrow!"
                             },
                             color = Color.White.copy(alpha = 0.78f),
