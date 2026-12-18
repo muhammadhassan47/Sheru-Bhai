@@ -385,7 +385,7 @@ fun SettingsScreen(
                         "• Saved On Your Device: App settings such as volume levels, fortune text, and in-app coin scores are saved only on your device. Nothing you do in the app is uploaded or shared by us with anyone.\n" +
                         "• Streaming: Videos and shop photos are streamed from our media host (Cloudinary). Like any video or photo on the internet, loading them connects your device to their servers — we do not send them your name, your account, or anything you type in the app.\n" +
                         "• Comments: Anything you type as a comment stays on your device — it is never uploaded, transmitted, or shared with anyone.\n" +
-                        "• Reminders: If you allow notifications, two fun Sheru reminders a day are scheduled on your device itself — nothing is sent anywhere, and you can turn them off in your phone's app notification settings.\n" +
+                        "• Reminders: If you allow notifications, a few fun Sheru reminders a day are scheduled on your device itself — nothing is sent anywhere, and you can turn them off in your phone's app notification settings.\n" +
                         "• AI-Created Content: All voices, characters, videos, and images in this app are created by the developer using AI and are for entertainment purposes only.",
                     color = Color.White.copy(alpha = 0.85f),
                     fontSize = 12.sp,

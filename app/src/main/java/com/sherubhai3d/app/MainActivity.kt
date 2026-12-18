@@ -137,7 +137,7 @@ class MainActivity : ComponentActivity() {
                         title = { Text("Sheru reminders 🦁") },
                         text = {
                             Text(
-                                "Get two fun reminders a day so you don't " +
+                                "Get a few fun reminders a day so you don't " +
                                     "miss playing with Sheru."
                             )
                         },

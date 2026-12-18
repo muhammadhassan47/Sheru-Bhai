@@ -15,13 +15,15 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
 
 /**
- * Sheru reminder notifications — two a day (11:00 and 19:00 local time),
- * rotating through fun messages so testers (and later, players) remember
- * to come and play with Sheru.
+ * Sheru reminder notifications — four a day (08:30, 11:00, 15:00 and
+ * 19:00 local time) so testers (and later, players) remember to come
+ * and play with Sheru. Morning and afternoon have their own messages;
+ * the 11:00 and 19:00 slots rotate through the fun messages below.
  *
  * How it works: [SheruReminders.scheduleNext] queues a one-time WorkManager
  * job for the next reminder slot. When it runs, [SheruReminderWorker] shows
@@ -41,9 +43,31 @@ object SheruReminders {
     private const val PREFS = "sheru_reminders"
     private const val KEY_MESSAGE_INDEX = "message_index"
     private const val KEY_PERMISSION_ASKED = "permission_asked"
+    internal const val KEY_SLOT_HOUR = "slot_hour"
+    internal const val KEY_SLOT_MINUTE = "slot_minute"
 
-    /** Reminder times of day (24-hour clock, local time). */
-    private val reminderHours = intArrayOf(11, 19)
+    /** One reminder slot: local time plus its own message, or null
+     *  message for the rotating ones. */
+    private data class ReminderSlot(
+        val hour: Int,
+        val minute: Int,
+        val fixedMessage: Pair<String, String>? = null,
+    )
+
+    private val reminderSlots = listOf(
+        ReminderSlot(
+            8, 30,
+            "Good morning from Sheru Bhai! ☀️🦁" to
+                "Start your day with a Boli match — billion trillion is waiting!"
+        ),
+        ReminderSlot(11, 0),
+        ReminderSlot(
+            15, 0,
+            "Sheru is waiting for you! 🦁" to
+                "Come spin the Daily Wheel and win locked voices!"
+        ),
+        ReminderSlot(19, 0),
+    )
 
     private val messages = listOf(
         "Come play with Sheru! 🦁" to
@@ -75,39 +99,49 @@ object SheruReminders {
         prefs(context).edit().putBoolean(KEY_PERMISSION_ASKED, true).apply()
     }
 
-    /** Queue the next 11:00 / 19:00 reminder, replacing any queued one. */
+    /** Queue the next reminder slot, replacing any queued one. */
     fun scheduleNext(context: Context) {
-        val delayMs = millisUntilNextSlot()
+        val (slot, delayMs) = nextSlot()
         val request = OneTimeWorkRequestBuilder<SheruReminderWorker>()
             .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
+            .setInputData(
+                workDataOf(
+                    KEY_SLOT_HOUR to slot.hour,
+                    KEY_SLOT_MINUTE to slot.minute,
+                )
+            )
             .build()
         WorkManager.getInstance(context.applicationContext)
             .enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.REPLACE, request)
     }
 
-    private fun millisUntilNextSlot(): Long {
+    /** The next slot from now, and how long until it fires. */
+    private fun nextSlot(): Pair<ReminderSlot, Long> {
         val now = Calendar.getInstance()
-        for (hour in reminderHours) {
-            val slot = Calendar.getInstance().apply {
-                set(Calendar.HOUR_OF_DAY, hour)
-                set(Calendar.MINUTE, 0)
+        for (slot in reminderSlots) {
+            val slotTime = Calendar.getInstance().apply {
+                set(Calendar.HOUR_OF_DAY, slot.hour)
+                set(Calendar.MINUTE, slot.minute)
                 set(Calendar.SECOND, 0)
                 set(Calendar.MILLISECOND, 0)
             }
-            if (slot.after(now)) return slot.timeInMillis - now.timeInMillis
+            if (slotTime.after(now)) {
+                return slot to (slotTime.timeInMillis - now.timeInMillis)
+            }
         }
-        // Both of today's slots have passed — first slot tomorrow.
+        // All of today's slots have passed — first slot tomorrow.
+        val first = reminderSlots.first()
         val tomorrow = Calendar.getInstance().apply {
             add(Calendar.DAY_OF_YEAR, 1)
-            set(Calendar.HOUR_OF_DAY, reminderHours.first())
-            set(Calendar.MINUTE, 0)
+            set(Calendar.HOUR_OF_DAY, first.hour)
+            set(Calendar.MINUTE, first.minute)
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
         }
-        return tomorrow.timeInMillis - now.timeInMillis
+        return first to (tomorrow.timeInMillis - now.timeInMillis)
     }
 
-    internal fun showNextReminder(context: Context) {
+    internal fun showNextReminder(context: Context, slotHour: Int = -1, slotMinute: Int = -1) {
         if (appOpen || !hasPermission(context)) return
         val notifications =
             context.getSystemService(NotificationManager::class.java) ?: return
@@ -123,9 +157,16 @@ object SheruReminders {
             }
         )
 
-        val index = prefs(context).getInt(KEY_MESSAGE_INDEX, 0)
-        val (title, body) = messages[index % messages.size]
-        prefs(context).edit().putInt(KEY_MESSAGE_INDEX, index + 1).apply()
+        val fixed = reminderSlots
+            .firstOrNull { it.hour == slotHour && it.minute == slotMinute }
+            ?.fixedMessage
+        val (title, body) = if (fixed != null) {
+            fixed
+        } else {
+            val index = prefs(context).getInt(KEY_MESSAGE_INDEX, 0)
+            prefs(context).edit().putInt(KEY_MESSAGE_INDEX, index + 1).apply()
+            messages[index % messages.size]
+        }
 
         val openApp = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
@@ -161,7 +202,11 @@ class SheruReminderWorker(
 ) : Worker(context, parameters) {
 
     override fun doWork(): Result {
-        SheruReminders.showNextReminder(applicationContext)
+        SheruReminders.showNextReminder(
+            applicationContext,
+            inputData.getInt(SheruReminders.KEY_SLOT_HOUR, -1),
+            inputData.getInt(SheruReminders.KEY_SLOT_MINUTE, -1),
+        )
         // Always queue the following slot, even if this one was skipped
         // (app open / notifications off), so reminders never stop.
         SheruReminders.scheduleNext(applicationContext)
