@@ -158,6 +158,10 @@ fun Sheru3DView(
     // Camera framing distance & target height (smaller distance = bigger Sheru).
     cameraDistance: Float = 2.35f,
     cameraTargetY: Double = -0.11,
+    // When false the model stays loaded but rendering pauses. The More
+    // Characters screen keeps Tiger and Bear both loaded this way, so
+    // switching tabs is instant instead of reloading the .glb.
+    renderingEnabled: Boolean = true,
 ) {
     val context = LocalContext.current
     val holder = remember { FilamentHolder() }
@@ -172,6 +176,7 @@ fun Sheru3DView(
     val latestDistance = rememberUpdatedState(cameraDistance)
     val latestTargetY = rememberUpdatedState(cameraTargetY)
     val latestAvailable = rememberUpdatedState(onModelAvailable)
+    val latestActive = rememberUpdatedState(renderingEnabled)
 
     fun reportLoad(ok: Boolean) {
         if (!holder.loadReported) {
@@ -258,6 +263,10 @@ fun Sheru3DView(
     // falls back to the 2D lion (instead of crashing) if rendering fails.
     LaunchedEffect(Unit) {
         while (isActive && alive) {
+            if (!latestActive.value) {
+                delay(80)
+                continue
+            }
             val engine = holder.engine
             val renderer = holder.renderer
             val view = holder.view

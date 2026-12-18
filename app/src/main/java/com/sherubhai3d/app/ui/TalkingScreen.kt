@@ -1710,12 +1710,7 @@ fun TalkingScreen() {
         MoreCharactersScreen(
             voiceVolume = voiceVolume,
             sfxVolume = sfxVolume,
-            onBack = { showMoreCharacters = false },
-            onSelectCharacter = { opponentName ->
-                showMoreCharacters = false
-                boliInitialOpponent = opponentName
-                showBoli = true
-            }
+            onBack = { showMoreCharacters = false }
         )
     }
 
