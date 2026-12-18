@@ -375,6 +375,9 @@ fun BoliScreen(
     onWin: (Int) -> Unit,
     voiceVolume: Float = 1.0f,
     sfxVolume: Float = 1.0f,
+    // Set when the player taps Select on the More Characters screen:
+    // the battle against that opponent starts straight away.
+    initialOpponentName: String? = null,
 ) {
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
@@ -595,6 +598,12 @@ fun BoliScreen(
         mysteryOverlayDismissed = false
         phase = "battle"
         battleKey++
+    }
+
+    // More Characters -> Select: jump straight into the battle.
+    LaunchedEffect(initialOpponentName) {
+        val opponent = BoliOpponents.firstOrNull { it.name == initialOpponentName }
+        if (opponent != null && battleKey == 0) startBattle(opponent)
     }
 
     /** Tapping the big mystery box starts its opening animation; the unlock is
@@ -1286,7 +1295,12 @@ fun BoliScreen(
                     PickControlsColumn(modifier = Modifier.fillMaxWidth())
                 }
             } else {
-                val stageDistance = if (isLandscape) 1.68f else 2.10f
+                // Safe framing: each fighter only gets half the screen
+                // width, and their arms swing wider than the model's
+                // resting bounding box. The camera sits well back so
+                // hands/paws never leave the screen or overlap the
+                // other fighter while they bid.
+                val stageDistance = if (isLandscape) 2.25f else 2.85f
                 val stageTargetY = if (isLandscape) -0.05 else -0.08
 
                 @Composable
@@ -1327,7 +1341,7 @@ fun BoliScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(horizontal = 6.dp, vertical = if (isLandscape) 0.dp else 4.dp)
+                                .padding(horizontal = 14.dp, vertical = if (isLandscape) 0.dp else 4.dp)
                         ) {
                             BidderVisualFrame(
                                 name = "SHERU BHAI",

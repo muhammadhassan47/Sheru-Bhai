@@ -72,6 +72,7 @@ private val SheruDanceVoices = listOf(
     R.raw.sheru_bhai_2,
     R.raw.sheru_bhai_3,
     R.raw.sheru_bhai_4,
+    R.raw.sheru_bhai_5,
 )
 
 /**
@@ -89,6 +90,10 @@ fun DancesScreen(
     var actionKey by remember { mutableIntStateOf(0) }
     var talkAnimName by remember { mutableStateOf("Talk") }
     var isVoicePlaying by remember { mutableStateOf(false) }
+    // Only Talk/Talking/Arguing use the speaking animation. Wave Hello
+    // must wave immediately (like Home) while its random voice plays,
+    // so its voice must not switch the model into a talking clip.
+    var voiceUsesTalkAnim by remember { mutableStateOf(false) }
     var currentDance by remember { mutableStateOf("Tap a dance below!") }
     var modelLoaded by remember { mutableStateOf(false) }
     var azimuthDeg by remember { mutableFloatStateOf(0f) }
@@ -156,46 +161,6 @@ fun DancesScreen(
         }
     }
 
-    // The user's own recorded Sheru voice (sheru_bhai_5.mp3): plays when
-    // the Wave Hello dance is tapped.
-    fun playSheruBhai5() {
-        stopVoice()
-        lastVoiceRes = R.raw.sheru_bhai_5
-        var afd: AssetFileDescriptor? = null
-        try {
-            val player = MediaPlayer()
-            afd = context.resources.openRawResourceFd(R.raw.sheru_bhai_5)
-            player.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
-            afd.close()
-            afd = null
-            val v = voiceVolume.coerceIn(0f, 1f)
-            player.setOnCompletionListener {
-                if (voicePlayer === player) {
-                    voicePlayer = null
-                    isVoicePlaying = false
-                }
-                try { player.release() } catch (_: Exception) { }
-            }
-            player.setOnErrorListener { _, _, _ ->
-                if (voicePlayer === player) {
-                    voicePlayer = null
-                    isVoicePlaying = false
-                }
-                try { player.release() } catch (_: Exception) { }
-                true
-            }
-            player.prepare()
-            player.setVolume(v, v)
-            player.start()
-            voicePlayer = player
-            isVoicePlaying = true
-        } catch (_: Exception) {
-            isVoicePlaying = false
-        } finally {
-            try { afd?.close() } catch (_: Exception) { }
-        }
-    }
-
     DisposableEffect(Unit) {
         onDispose {
             stopVoice()
@@ -206,17 +171,26 @@ fun DancesScreen(
     fun triggerDanceItem(dance: SheruDance) {
         if (dance.usesVoice) {
             soundEffects.stopDanceSound()
+            voiceUsesTalkAnim = true
             talkAnimName = dance.anim
+            actionName = dance.anim
+            actionKey++
+            playRandomSheruVoice()
+        } else if (dance.anim == "Wave") {
+            // Exactly like Home: start the Wave animation first, then play
+            // a random Sheru voice over it. voiceUsesTalkAnim stays false,
+            // so no Talk/Talking animation plays before (or instead of)
+            // the wave.
+            soundEffects.stopDanceSound()
+            voiceUsesTalkAnim = false
             actionName = dance.anim
             actionKey++
             playRandomSheruVoice()
         } else {
             stopVoice()
+            voiceUsesTalkAnim = false
             if (dance.anim == "Salsa" || dance.anim == "HipHop") {
                 soundEffects.playRandomDanceSound()
-            } else if (dance.anim == "Wave") {
-                // Wave Hello plays the user's own recorded Sheru voice.
-                playSheruBhai5()
             } else {
                 soundEffects.stopDanceSound()
                 soundEffects.playPop()
@@ -259,7 +233,7 @@ fun DancesScreen(
                 ) {
                     Sheru3DView(
                         modifier = Modifier.fillMaxSize(),
-                        isTalking = isVoicePlaying,
+                        isTalking = isVoicePlaying && voiceUsesTalkAnim,
                         actionName = actionName,
                         actionKey = actionKey,
                         azimuthDeg = azimuthDeg,
@@ -309,7 +283,7 @@ fun DancesScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(bottom = 130.dp),
-                    isTalking = isVoicePlaying,
+                    isTalking = isVoicePlaying && voiceUsesTalkAnim,
                     actionName = actionName,
                     actionKey = actionKey,
                     azimuthDeg = azimuthDeg,

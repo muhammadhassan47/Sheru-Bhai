@@ -311,6 +311,15 @@ fun TalkingScreen() {
     var showBoliVoices by remember { mutableStateOf(false) }
     // More Voices (Bear & Tiger) list overlay, opened from Home.
     var showMoreVoices by remember { mutableStateOf(false) }
+    // More Characters (Tiger & Bear tabs) overlay, opened from Home.
+    var showMoreCharacters by remember { mutableStateOf(false) }
+    // Opponent chosen with Select on More Characters: Boli starts
+    // straight into that battle.
+    var boliInitialOpponent by remember { mutableStateOf<String?>(null) }
+    // Rate Us: button shows when due (first time, then every other day
+    // after "Later") and never again once the user goes to rate.
+    var rateUsDue by remember { mutableStateOf(RateUsRepository.isPromptDue(context)) }
+    var showRateUsDialog by remember { mutableStateOf(false) }
     // Daily Mystery Box popup (once a day).
     var showDailyMysteryBox by remember { mutableStateOf(false) }
     // Daily Lucky Spinner popup + Home button state.
@@ -369,8 +378,8 @@ fun TalkingScreen() {
             DailyPopupGate.addTimeSpent(context, 30_000L)
         }
     }
-    LaunchedEffect(currentTab, showBoli, showTrophyRoom, showShop, showBoliVoices, showMoreVoices) {
-        if (currentTab == "Home" && !showBoli && !showTrophyRoom && !showShop && !showBoliVoices && !showMoreVoices && !autoSpinnerPrompted) {
+    LaunchedEffect(currentTab, showBoli, showTrophyRoom, showShop, showBoliVoices, showMoreVoices, showMoreCharacters) {
+        if (currentTab == "Home" && !showBoli && !showTrophyRoom && !showShop && !showBoliVoices && !showMoreVoices && !showMoreCharacters && !autoSpinnerPrompted) {
             delay(650L)
             // New users do not get the daily popups straight away: hold them
             // until they have spent some time in the app or a day has passed
@@ -799,7 +808,7 @@ fun TalkingScreen() {
 
     // System back closes an open overlay (Shop, Boli Voices, More
     // Voices, Trophy Room) and returns to Home, instead of exiting.
-    BackHandler(enabled = showShop || showBoliVoices || showMoreVoices || showTrophyRoom) {
+    BackHandler(enabled = showShop || showBoliVoices || showMoreVoices || showMoreCharacters || showTrophyRoom) {
         when {
             showShop -> {
                 showShop = false
@@ -807,6 +816,7 @@ fun TalkingScreen() {
             }
             showBoliVoices -> showBoliVoices = false
             showMoreVoices -> showMoreVoices = false
+            showMoreCharacters -> showMoreCharacters = false
             showTrophyRoom -> showTrophyRoom = false
         }
     }
@@ -1061,6 +1071,7 @@ fun TalkingScreen() {
                         manualTalking = false
                         stopSheruVoice()
                         soundEffects.stopDanceSound()
+                        boliInitialOpponent = null
                         showBoli = true
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -1147,6 +1158,7 @@ fun TalkingScreen() {
                         manualTalking = false
                         stopSheruVoice()
                         soundEffects.stopDanceSound()
+                        boliInitialOpponent = null
                         showBoli = true
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -1273,7 +1285,13 @@ fun TalkingScreen() {
                                 onTestVoice = { playSheruVoice() },
                                 onFortuneTextChange = ::updateFortuneText,
                                 onRandomFortuneToggle = ::toggleRandomFortune,
-                                onRandomizeFortuneNow = ::randomizeFortuneNow
+                                onRandomizeFortuneNow = ::randomizeFortuneNow,
+                                onRateUs = {
+                                    if (RateUsRepository.openPlayStorePage(context)) {
+                                        RateUsRepository.markSubmitted(context)
+                                        rateUsDue = false
+                                    }
+                                }
                             )
                         }
                     } else {
@@ -1434,7 +1452,7 @@ fun TalkingScreen() {
         }
 
         // Daily Spin button on Home, under the top-left Settings icon.
-        if (currentTab == "Home" && !showTrophyRoom && !showShop && !showBoliVoices && !showMoreVoices) {
+        if (currentTab == "Home" && !showTrophyRoom && !showShop && !showBoliVoices && !showMoreVoices && !showMoreCharacters) {
             Button(
                 onClick = {
                     spinnerAvailableToday = DailySpinnerRepository.canSpinToday(context)
@@ -1466,7 +1484,7 @@ fun TalkingScreen() {
         }
 
         // Boli Voices button on Home, right under the Daily Spin button.
-        if (currentTab == "Home" && !showTrophyRoom && !showShop && !showBoliVoices && !showMoreVoices) {
+        if (currentTab == "Home" && !showTrophyRoom && !showShop && !showBoliVoices && !showMoreVoices && !showMoreCharacters) {
             Button(
                 onClick = { showBoliVoices = true },
                 modifier = Modifier
@@ -1492,7 +1510,7 @@ fun TalkingScreen() {
         }
 
         // More Voices button on Home, right under the Boli Voices button.
-        if (currentTab == "Home" && !showTrophyRoom && !showShop && !showBoliVoices && !showMoreVoices) {
+        if (currentTab == "Home" && !showTrophyRoom && !showShop && !showBoliVoices && !showMoreVoices && !showMoreCharacters) {
             Button(
                 onClick = { showMoreVoices = true },
                 modifier = Modifier
@@ -1517,10 +1535,68 @@ fun TalkingScreen() {
             }
         }
 
+        // More Characters button on Home, under the More Voices button.
+        if (currentTab == "Home" && !showTrophyRoom && !showShop && !showBoliVoices && !showMoreVoices && !showMoreCharacters) {
+            Button(
+                onClick = { showMoreCharacters = true },
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .statusBarsPadding()
+                    .displayCutoutPadding()
+                    .padding(top = 196.dp, start = 12.dp),
+                shape = RoundedCornerShape(20.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFFFFD54F),
+                    contentColor = Color(0xFF4E342E)
+                ),
+                border = BorderStroke(1.dp, Color.White)
+            ) {
+                Text(
+                    text = "🐾 More Characters",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1
+                )
+            }
+        }
+
+        // Rate Us button: only while a prompt is due (see RateUs.kt).
+        // Portrait it sits under Shop on the right; landscape under
+        // More Characters on the left.
+        if (currentTab == "Home" && rateUsDue && !showTrophyRoom && !showShop && !showBoliVoices && !showMoreVoices && !showMoreCharacters) {
+            Button(
+                onClick = { showRateUsDialog = true },
+                modifier = Modifier
+                    .align(if (isLandscape) Alignment.TopStart else Alignment.TopEnd)
+                    .statusBarsPadding()
+                    .displayCutoutPadding()
+                    .padding(
+                        top = if (isLandscape) 240.dp else 176.dp,
+                        start = if (isLandscape) 12.dp else 0.dp,
+                        end = if (isLandscape) 0.dp else 12.dp
+                    ),
+                shape = RoundedCornerShape(20.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFFFFD54F),
+                    contentColor = Color(0xFF4E342E)
+                ),
+                border = BorderStroke(1.dp, Color.White)
+            ) {
+                Text(
+                    text = "⭐ Rate Us",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1
+                )
+            }
+        }
+
         // Trophy Room button on Home, under the top-right fortune pill.
         // Portrait only — in landscape it shares the top row of the
         // right-side action panel instead, so it can't cover Wave/Talk.
-        if (currentTab == "Home" && !showTrophyRoom && !showShop && !showBoliVoices && !showMoreVoices && !isLandscape) {
+        if (currentTab == "Home" && !showTrophyRoom && !showShop && !showBoliVoices && !showMoreVoices && !showMoreCharacters && !isLandscape) {
             val ownedTrophyCount = remember(unlockRefreshKey) {
                 TrophyRoomRepository.ownedCount(context)
             }
@@ -1551,7 +1627,7 @@ fun TalkingScreen() {
         // Shop button on Home, under the Trophy Room pill.
         // Portrait only — in landscape it lives in the right-side action
         // panel instead, so it can't cover the Talk button.
-        if (currentTab == "Home" && !showTrophyRoom && !showShop && !showBoliVoices && !showMoreVoices && !isLandscape) {
+        if (currentTab == "Home" && !showTrophyRoom && !showShop && !showBoliVoices && !showMoreVoices && !showMoreCharacters && !isLandscape) {
             Button(
                 onClick = { showShop = true },
                 modifier = Modifier
@@ -1583,6 +1659,7 @@ fun TalkingScreen() {
         BoliScreen(
             onBack = {
                 showBoli = false
+                boliInitialOpponent = null
                 unlockRefreshKey++
             },
             onWin = { amount ->
@@ -1591,7 +1668,8 @@ fun TalkingScreen() {
                 unlockRefreshKey++
             },
             voiceVolume = voiceVolume,
-            sfxVolume = sfxVolume
+            sfxVolume = sfxVolume,
+            initialOpponentName = boliInitialOpponent
         )
     }
 
@@ -1624,6 +1702,60 @@ fun TalkingScreen() {
         MoreVoicesScreen(
             voiceVolume = voiceVolume,
             onBack = { showMoreVoices = false }
+        )
+    }
+
+    // More Characters (Tiger & Bear tabs): full-screen overlay.
+    if (showMoreCharacters) {
+        MoreCharactersScreen(
+            voiceVolume = voiceVolume,
+            sfxVolume = sfxVolume,
+            onBack = { showMoreCharacters = false },
+            onSelectCharacter = { opponentName ->
+                showMoreCharacters = false
+                boliInitialOpponent = opponentName
+                showBoli = true
+            }
+        )
+    }
+
+    // Rate Us dialog: Rate now opens the Play Store page and the
+    // button never shows again; Later shows it again in two days.
+    if (showRateUsDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                RateUsRepository.snooze(context)
+                rateUsDue = false
+                showRateUsDialog = false
+            },
+            title = { Text("⭐ Rate Sheru Bhai") },
+            text = {
+                Text(
+                    "Enjoying Sheru Bhai? Please rate the app and share " +
+                        "your testing experience on Google Play. It really " +
+                        "helps Sheru grow! 🦁"
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showRateUsDialog = false
+                    if (RateUsRepository.openPlayStorePage(context)) {
+                        RateUsRepository.markSubmitted(context)
+                        rateUsDue = false
+                    }
+                }) {
+                    Text("Rate now")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    RateUsRepository.snooze(context)
+                    rateUsDue = false
+                    showRateUsDialog = false
+                }) {
+                    Text("Later")
+                }
+            }
         )
     }
 

@@ -133,6 +133,7 @@ fun SettingsScreen(
     onFortuneTextChange: (String) -> Unit,
     onRandomFortuneToggle: (Boolean) -> Unit,
     onRandomizeFortuneNow: () -> Unit,
+    onRateUs: () -> Unit = {},
 ) {
     var fortuneDraft by remember(fortuneText) { mutableStateOf(fortuneText) }
     // Compact in landscape: the screen is short, so smaller thumbnails
@@ -390,6 +391,33 @@ fun SettingsScreen(
                     fontSize = 12.sp,
                     lineHeight = 18.sp
                 )
+            }
+
+            // Rate Us — always available here, even after the Home
+            // prompt has been answered.
+            SettingsCard(
+                icon = Icons.Filled.Star,
+                title = "Rate Sheru Bhai"
+            ) {
+                Text(
+                    text = "Enjoying Sheru Bhai? Rate the app and share your " +
+                        "testing experience on Google Play — it really helps " +
+                        "Sheru grow! 🦁",
+                    color = Color.White.copy(alpha = 0.85f),
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Button(
+                    onClick = onRateUs,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFFFD54F),
+                        contentColor = Color(0xFF4E342E)
+                    )
+                ) {
+                    Text("⭐ Rate Us", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                }
             }
 
             // 5. Credits — the CC licences for the art and icons

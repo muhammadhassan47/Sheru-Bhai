@@ -185,7 +185,7 @@ object DailySpinnerRepository {
         return SpinnerSlice(label, "🏎️", color, SpinnerReward.Car(index, item))
     }
 
-    /** Generates 8 random slices containing Bidding Items, Houses, Cars, Trophy Room items, and Try Again. */
+    /** Generates the wheel: Bidding Items, Houses, Cars, Trophies, Try Again and TWO locked-voice slices whenever at least two locked voices remain. */
     fun generateWheelSlices(context: Context): List<SpinnerSlice> {
         val palette = listOf(
             Color(0xFFC62828), // Royal Crimson
@@ -221,8 +221,13 @@ object DailySpinnerRepository {
         val trophyPool = (unownedTrophies.shuffled() + AllTrophies.shuffled()).distinctBy { it.id }
         val pickedTrophies = trophyPool.take(2)
 
-        // A locked Boli voice joins the wheel when one with a recording is waiting to be won.
-        val winnableVoice = BoliVoiceRepository.unlockableLockedVoices(context).randomOrNull()
+        // TWO different locked voices join EVERY wheel (while at least two
+        // remain locked), so voices unlock more often and no daily wheel
+        // is ever missing a voice slice. With one locked voice left the
+        // wheel carries that one; with none, no voice slice is needed.
+        val winnableVoices = BoliVoiceRepository.unlockableLockedVoices(context)
+            .shuffled()
+            .take(2)
 
         val rawItems = buildList {
             add(biddingSlice(pickedBidding[0], Color.Unspecified))
@@ -254,13 +259,13 @@ object DailySpinnerRepository {
                     SpinnerReward.Trophy(pickedTrophies[1])
                 )
             )
-            if (winnableVoice != null) {
+            for (voice in winnableVoices) {
                 add(
                     SpinnerSlice(
-                        shortLabel(winnableVoice.name),
+                        shortLabel(voice.name),
                         "🎙️",
                         Color.Unspecified,
-                        SpinnerReward.Voice(winnableVoice)
+                        SpinnerReward.Voice(voice)
                     )
                 )
             }
@@ -552,7 +557,7 @@ fun DailySpinnerDialog(
                             text = when {
                                 isSpinning -> "Good luck, beta! Spinning for 8s..."
                                 outcome?.isTryAgain == true -> "Free re-spin! Spin again!"
-                                canSpinToday -> "Win Mansions, Cars, Bidding Items & Trophies!"
+                                canSpinToday -> "Win Mansions, Cars, Trophies & 2 Locked Voices!"
                                 else -> "Today's spin is complete — come back tomorrow!"
                             },
                             color = Color.White.copy(alpha = 0.78f),
